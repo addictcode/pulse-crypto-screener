@@ -1,1 +1,1 @@
-https://toronto-cir-services-chocolate.trycloudflare.com
+https://api.trycloudflare.com
