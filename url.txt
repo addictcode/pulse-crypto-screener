@@ -1,1 +1,1 @@
-https://rooms-bloom-offshore-inspired.trycloudflare.com
+https://api.trycloudflare.com
