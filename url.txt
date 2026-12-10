@@ -1,1 +1,1 @@
-https://files-counseling-catalog-alone.trycloudflare.com
+https://api.trycloudflare.com
