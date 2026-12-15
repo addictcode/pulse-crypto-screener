@@ -1,1 +1,1 @@
-https://quickly-detroit-church-says.trycloudflare.com
+https://api.trycloudflare.com
