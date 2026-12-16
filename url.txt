@@ -1,1 +1,1 @@
-https://nhs-stream-courts-implications.trycloudflare.com
+https://api.trycloudflare.com
