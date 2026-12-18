@@ -1,1 +1,1 @@
-https://districts-processors-resort-horn.trycloudflare.com
+https://api.trycloudflare.com
