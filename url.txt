@@ -1,1 +1,1 @@
-https://excess-speaker-legislature-folder.trycloudflare.com
+https://api.trycloudflare.com
