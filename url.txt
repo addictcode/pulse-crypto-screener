@@ -1,1 +1,1 @@
-https://galleries-friday-latter-applicants.trycloudflare.com
+https://api.trycloudflare.com
