@@ -1,1 +1,1 @@
-https://mae-pike-fly-between.trycloudflare.com
+https://api.trycloudflare.com
