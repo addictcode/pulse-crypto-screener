@@ -1,1 +1,1 @@
-https://college-pools-piece-pros.trycloudflare.com
+https://api.trycloudflare.com
