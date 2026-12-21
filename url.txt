@@ -1,1 +1,1 @@
-https://signature-clan-recorders-directors.trycloudflare.com
+https://api.trycloudflare.com
