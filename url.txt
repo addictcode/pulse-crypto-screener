@@ -1,1 +1,1 @@
-https://monte-architect-factor-activists.trycloudflare.com
+https://api.trycloudflare.com
