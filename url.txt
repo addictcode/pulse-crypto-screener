@@ -1,1 +1,1 @@
-https://accuracy-town-pmc-progressive.trycloudflare.com
+https://api.trycloudflare.com
