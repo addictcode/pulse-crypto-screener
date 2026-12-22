@@ -12,11 +12,13 @@ test('each page counts itself once, and the visit keeps the source it came with'
   // read and remembered: a link copied from the address bar no longer says TikTok
   await expect(page).toHaveURL(/\/$/);
 
-  await page.locator('.hero a[href="app/"]').click();
+  await page.locator('.nav .cta').click();
   await expect(page).toHaveURL(/\/app\//);
   // the terminal is reached from our own landing: the visit is still from TikTok
   await expect.poll(() => backend.hits).toContainEqual({ page: 'app', source: 'tiktok' });
 
+  // the key works once the terminal has started, not when the address changes
+  await expect(page.locator('#rows tr[data-sym]').first()).toBeAttached();
   await page.keyboard.press('v');
   await expect.poll(() => backend.hits).toContainEqual({ page: 'clip', source: 'tiktok' });
 

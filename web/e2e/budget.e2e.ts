@@ -20,6 +20,10 @@ const BUDGET = {
   // the game: its own canvas chart, no chart library; the rounds load as JSON, about 10 KB a pack
   'play/index.html': { js: 11 * KB, css: 12 * KB },
   // the status page: the dictionaries and a poll, no chart library
+  // the pages most people land on: no chart library, the coin draws its own candles
+  'feed/index.html': { js: 14 * KB, css: 8 * KB },
+  'coin/index.html': { js: 15 * KB, css: 8 * KB },
+  'top/index.html': { js: 9 * KB, css: 7 * KB },
   'status/index.html': { js: 7 * KB, css: 12 * KB },
 };
 /** The landing's planet loads after the words and numbers are on screen, as its own file. */

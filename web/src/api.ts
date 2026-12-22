@@ -1,5 +1,5 @@
 import { connect, type Market } from './market';
-import type { CandleDto, Liquidation, OutcomeStats, Positioning, SetupBoard, Signal, SignalAudit, SymbolMetrics, TapeItem, TelegramLinks, VenueGap, Wall } from './types';
+import type { CandleDto, CoinAnswer, Explanation, PremiumOffer, SiteLinks, Liquidation, OutcomeStats, Positioning, SetupBoard, Signal, SignalAudit, SymbolMetrics, TapeItem, TelegramLinks, VenueGap, Wall } from './types';
 
 /**
  * Built as the standalone demo: no Pulse server, the page talks to the exchanges itself. Set at
@@ -51,10 +51,22 @@ export async function setupBoard(): Promise<SetupBoard> {
   return STANDALONE ? { open: [], closed: [], stats: [], since: null } : getJson('/api/setups');
 }
 
-/** The bot and the channel the site may link to; the demo has neither. */
-export async function telegramLinks(): Promise<TelegramLinks> {
-  return STANDALONE ? { bot: '', channel: '' } : getJson('/api/links');
+let links: Promise<SiteLinks> | null = null;
+
+/** Where the site's buttons lead, asked once a page; the demo has nowhere to lead. */
+export function siteLinks(): Promise<SiteLinks> {
+  links ??= STANDALONE ? Promise.resolve({ bot: '', channel: '' }) : getJson<SiteLinks>('/api/links');
+  return links;
 }
+
+/** The bot and the channel the site may link to. */
+export const telegramLinks = (): Promise<TelegramLinks> => siteLinks();
+
+export const coin = (symbol: string): Promise<CoinAnswer> => getJson(`/api/coin?symbol=${encodeURIComponent(symbol)}`);
+
+export const explain = (signalId: number): Promise<Explanation> => getJson(`/api/signals/${signalId}/explain`);
+
+export const premiumOffer = (): Promise<PremiumOffer> => getJson('/api/premium');
 
 export async function signalStats(days: number): Promise<OutcomeStats[]> {
   return STANDALONE ? [] : getJson(`/api/signals/stats?days=${days}`);

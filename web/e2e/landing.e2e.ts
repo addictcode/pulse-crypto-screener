@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { fakeBackend, ROWS } from './backend';
+import { fakeBackend, ROWS, signal } from './backend';
 
 // the page keeps a full-screen WebGL scene, which a headless browser renders in software
 test.describe.configure({ timeout: 90_000 });
@@ -11,7 +11,7 @@ test('the landing page shows live numbers and leads to the terminal', async ({ p
   // generous: the page also starts a WebGL scene, which a headless browser renders in software
   await expect(page.locator('#s-pairs')).toHaveText(String(ROWS.length), { timeout: 20_000 });
 
-  await page.locator('.hero a[href="app/"]').click();
+  await page.locator('.nav .cta').click();
 
   await expect(page).toHaveURL(/\/app\/$|\/app\/#/);
   await expect(page.locator('#rows tr[data-sym]')).toHaveCount(ROWS.length);
@@ -22,22 +22,19 @@ test('the landing page speaks Russian', async ({ page }) => {
   await page.goto('/');
   await page.locator('#lang [data-lang="ru"]').click();
   await expect(page.locator('.hero h1')).toContainText(/Смотри, где\s+рынок\s+просыпается/);
-  await expect(page.locator('.hero .cta')).toHaveText('Угадай, что дальше');
+  await expect(page.locator('.hero .cta')).toHaveText('Открыть ленту');
   // the Russian twin lives one folder down: its link to the terminal is ../app/
-  await expect(page.locator('.hero a[href$="app/"]')).toHaveText('Открыть терминал');
+  await expect(page.locator('.nav a[href$="app/"]')).toHaveText('Открыть терминал');
   await expect(page.locator('#proof h2')).toHaveText('Мы проверили сигналы сами.');
 });
 
-test('the setups panel shows the journal the server keeps', async ({ page }) => {
-  await fakeBackend(page);
+test('the landing shows the latest events, each leading to its coin', async ({ page }) => {
+  await fakeBackend(page, { signals: [signal(7, 'DUMP', 'SOLUSDT', 2.4, -1), signal(6, 'VOLUME', 'WIFUSDT', 5.1, 0, 9)] });
   await page.goto('/');
-  // three closed trades, two of them winners, and one still open
-  await expect(page.locator('#su-n')).toHaveText('3', { timeout: 20_000 });
-  await expect(page.locator('#su-win')).toHaveText('67%');
-  await expect(page.locator('#su-net')).toHaveText('+4.7R');
-  await expect(page.locator('#su-open tbody tr')).toHaveCount(1);
-  await expect(page.locator('#su-open tbody tr')).toContainText('SOL');
-  await expect(page.locator('#su-note')).toBeHidden();
+  const rows = page.locator('#feed-preview .ev-row');
+  await expect(rows).toHaveCount(2, { timeout: 20_000 });
+  await expect(rows.first()).toContainText('SOL is down 2.4% in 5 min');
+  await expect(rows.first().locator('a')).toHaveAttribute('href', '/coin/SOL/#e7');
 });
 
 test('scrolling to the screener keeps its words on screen while the planet unrolls', async ({ page }) => {
@@ -107,7 +104,7 @@ test('the landing polls the summary and leaves the stream to the terminal', asyn
   expect(backend.streams()).toBe(0);
 
   // the terminal still has the full stream
-  await page.locator('.hero a[href="app/"]').click();
+  await page.locator('.nav .cta').click();
   await expect(page.locator('#rows tr[data-sym]')).toHaveCount(ROWS.length);
   expect(backend.streams()).toBe(1);
 });
@@ -125,12 +122,12 @@ test('a browser saving data gets the still disc instead of the planet', async ({
   expect(planets).toEqual([]);
 });
 
-test('the first screen leads to the game, and the proof gives the real numbers', async ({ page }) => {
+test('the first screen leads to the feed, and the proof gives the real numbers', async ({ page }) => {
   await fakeBackend(page);
   await page.goto('/');
   await expect(page.locator('.hero h1')).toContainText(/See where\s+the market\s+wakes up\./);
   await page.locator('.hero .cta').click();
-  await expect(page).toHaveURL(/\/play\/$/);
+  await expect(page).toHaveURL(/\/feed\/$/);
   await page.goBack();
   const proof = page.locator('#proof');
   await expect(proof.locator('dd')).toHaveText(['60 329', '44–48%', '×1.3–2.4']);

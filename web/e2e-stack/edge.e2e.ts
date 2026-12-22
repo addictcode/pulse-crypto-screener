@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 test.describe.configure({ mode: 'parallel' });
 // desktop only (playwright.config.ts): none of this depends on the screen
 
-for (const path of ['/', '/ru/', '/record/', '/play/', '/sitemap.xml', '/robots.txt']) {
+for (const path of ['/', '/ru/', '/record/', '/play/', '/feed/', '/ru/feed/', '/learn/pumps/', '/top/gainers/', '/sitemap.xml', '/robots.txt']) {
   test(`Caddy filled in the host in ${path}`, async ({ request }) => {
     const response = await request.get(path);
     expect(response.status()).toBe(200);
@@ -14,6 +14,28 @@ for (const path of ['/', '/ru/', '/record/', '/play/', '/sitemap.xml', '/robots.
     if (path !== '/play/') expect(body).toMatch(/https?:\/\/[a-z0-9.-]+/);
   });
 }
+
+test('a coin is readable without scripts, and names its own address', async ({ request }) => {
+  const base = (process.env.STACK_PAIR ?? 'FAKE000USDT').replace(/USDT$/, '');
+  for (const to of ['', '/ru']) {
+    const response = await request.get(`${to}/coin/${base}/`);
+    expect(response.status()).toBe(200);
+    const body = await response.text();
+    expect(body).toContain(`<h1>${base}</h1>`);
+    expect(body).toMatch(new RegExp(`rel="canonical" href="https://[^"]+${to}/coin/${base}/"`));
+    expect(body).not.toContain('{{');
+    expect(body).not.toContain('<!--page:');
+  }
+  expect(await (await request.get('/sitemap-coins.xml')).text()).toContain(`/ru/coin/${base}/</loc>`);
+});
+
+test('what does not exist is a real 404', async ({ request }) => {
+  for (const path of ['/coin/NOPE/', '/ru/coin/NOPE/', '/top/nope/', '/learn/nope/', '/coin/%22%7D%7D/']) {
+    const response = await request.get(path);
+    expect(response.status(), path).toBe(404);
+    expect(await response.text()).toContain('/feed/');
+  }
+});
 
 test('the security headers are in place', async ({ request }) => {
   const headers = (await request.get('/')).headers();

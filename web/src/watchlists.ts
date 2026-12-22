@@ -8,7 +8,8 @@ export interface Watchlist {
 export const MAX_LISTS = 6;
 export const MAX_NAME = 20;
 
-const SYMBOL = /^[A-Z0-9]{2,24}$/;
+// Binance lists pairs with Chinese names too
+const SYMBOL = /^[\p{Lu}\p{Lo}\p{N}]{2,24}$/u;
 
 /**
  * What storage holds may be anything: an older shape, a hand-edited value, an imported file.

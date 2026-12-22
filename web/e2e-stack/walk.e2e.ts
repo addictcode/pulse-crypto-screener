@@ -18,7 +18,7 @@ interface Visit {
 }
 
 const landingLive = async (page: Page) => {
-  for (const id of ['s-pairs', 's-books', 's-liq']) {
+  for (const id of ['s-pairs', 's-liq']) {
     await expect(page.locator(`#${id}`), `#${id} shows a number`).toHaveText(/\d/);
   }
 };
@@ -41,6 +41,21 @@ const statusLive = async (page: Page) => {
   await expect(page.locator('#st-feed')).toHaveText(/\d/);
 };
 
+const coinLive = async (page: Page) => {
+  await expect(page.locator('#co-price')).toHaveText(/\d/);
+  await expect(page.locator('#co-chart svg')).toBeVisible();
+  await expect(page.locator('.co-facts')).toBeVisible();
+};
+
+const listLive = async (page: Page) => {
+  await expect(page.locator('.si-table tbody tr').first()).toHaveText(/\d/);
+};
+
+// a fresh stack may have no events yet: then the feed says so in words
+const feedLive = async (page: Page) => {
+  await expect(page.locator('.ev-row, #fd-note:not([hidden])').first()).toHaveText(/\S/);
+};
+
 function visits(pair: string): Visit[] {
   return [
     ...PUBLIC.map((lang) => ({ path: '/', lang, choose: true, live: landingLive })),
@@ -49,6 +64,17 @@ function visits(pair: string): Visit[] {
     { path: '/ru/record/', lang: 'ru', choose: false, live: recordLive },
     ...PUBLIC.map((lang) => ({ path: '/play/', lang, choose: true })),
     { path: '/ru/play/', lang: 'ru', choose: false },
+    ...['', '/ru'].flatMap((to) => {
+      const at = { lang: to ? 'ru' : 'en', choose: false };
+      return [
+        { path: `${to}/feed/`, ...at, live: feedLive },
+        { path: `${to}/coin/${pair}/`, ...at, live: coinLive },
+        { path: `${to}/top/volume/`, ...at, live: listLive },
+        { path: `${to}/learn/`, ...at },
+        { path: `${to}/learn/liquidations/`, ...at },
+        { path: `${to}/premium/`, ...at },
+      ];
+    }),
     ...TERMINAL.map((lang) => ({ path: `/app/#screener:${pair}`, lang, choose: true, live: terminalLive })),
     ...PUBLIC.map((lang) => ({ path: '/status/', lang, choose: true, live: statusLive })),
   ];
@@ -60,7 +86,7 @@ for (const v of visits('PAIR')) {
   test(`${v.path.replace('PAIR', '<pair>')} in ${v.lang}`, async ({ page }) => {
     const w = await watch(page);
     if (v.choose) await page.addInitScript((l) => localStorage.setItem('pulse.lang', JSON.stringify(l)), v.lang);
-    await page.goto(v.path.replace('PAIR', pair()));
+    await page.goto(v.path.replace('/coin/PAIR/', `/coin/${pair().replace(/USDT$/, '')}/`).replace('PAIR', pair()));
     await expect(page.locator('html')).toHaveAttribute('lang', v.lang);
     // the stream has its ten seconds: an empty number after that is a broken page, not a slow one
     await page.waitForTimeout(10_000);

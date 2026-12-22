@@ -5,8 +5,10 @@ import { defineConfig } from 'vite';
 
 import { seoPages } from './seo';
 import { RU } from './src/locale-ru';
+import { SIMPLE } from './src/locale-simple';
 
-// Five pages: the landing at /, the terminal at /app/, the signal record at /record/, the game at /play/ and /status/. In development the browser talks to
+// The landing at /, the simple feed at /feed/ and a coin at /coin/BTC/, the terminal at /app/, the signal
+// record, the game, the status, and what a search leads to: /top/ and /learn/. In development the browser talks to
 // Vite only; the API and the market stream are proxied to the Spring Boot backend.
 // PULSE_BACKEND points the dev server at another backend, e.g. the Docker stack on :8088,
 // so the frontend can be worked on without starting a second copy of the Java app.
@@ -27,7 +29,7 @@ function buildId(): string {
 export default defineConfig({
   define: { 'import.meta.env.VITE_BUILD': JSON.stringify(buildId()) },
   // Russian twins at /ru/ with the text in the HTML, canonical and hreflang (seo.ts)
-  plugins: [seoPages(RU, process.env.VITE_STANDALONE === '1')],
+  plugins: [seoPages({ ...RU, ...SIMPLE }, process.env.VITE_STANDALONE === '1')],
   build: {
     rollupOptions: {
       input: {
@@ -36,6 +38,11 @@ export default defineConfig({
         record: resolve(import.meta.dirname, 'record/index.html'),
         play: resolve(import.meta.dirname, 'play/index.html'),
         status: resolve(import.meta.dirname, 'status/index.html'),
+        feed: resolve(import.meta.dirname, 'feed/index.html'),
+        coin: resolve(import.meta.dirname, 'coin/index.html'),
+        top: resolve(import.meta.dirname, 'top/index.html'),
+        learn: resolve(import.meta.dirname, 'learn/index.html'),
+        premium: resolve(import.meta.dirname, 'premium/index.html'),
       },
     },
   },

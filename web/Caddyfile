@@ -23,8 +23,38 @@
 		}
 	}
 
+	# the coins and the lists, written by the backend: they change with the market
+	handle /sitemap-coins.xml {
+		rewrite * /api/page/sitemap
+		reverse_proxy backend:8080 {
+			header_up X-Client-IP {client_ip}
+		}
+	}
+
+	# an article that is not there is not the landing page
+	@lost {
+		path /learn/* /ru/learn/*
+		not file {
+			root /srv
+			try_files {path} {path}/index.html
+		}
+	}
+	handle @lost {
+		error 404
+	}
+
 	handle {
 		root * /srv
+		# /coin/BTC/ and /top/gainers/ are one file each; which coin or list, the file's template asks
+		# the backend by "b". Without a name there is nothing to show: the feed is the way to a coin
+		redir /coin/ /feed/
+		redir /ru/coin/ /ru/feed/
+		redir /top/ /top/gainers/
+		redir /ru/top/ /ru/top/gainers/
+		@coin path_regexp coin ^(/ru)?/coin/([^/]+)/?$
+		rewrite @coin {re.coin.1}/coin/index.html?b={re.coin.2}
+		@top path_regexp top ^(/ru)?/top/([^/]+)/?$
+		rewrite @top {re.top.1}/top/index.html?b={re.top.2}
 		@hashed path /assets/*
 		header @hashed Cache-Control "public, max-age=31536000, immutable"
 		# everything else (index.html and SPA routes) must be revalidated, or deploys would not show up
@@ -33,10 +63,17 @@
 		try_files {path} {path}/index.html /index.html
 		# the public pages, the sitemap and robots.txt carry absolute addresses (canonical, hreflang),
 		# written as https://{{.Host}}: the domain is known only here, not where the image was built
-		@seo path /index.html /ru/* /record/* /play/* /sitemap.xml /robots.txt
+		@seo path /index.html /ru/* /record/* /play/* /feed/* /coin/* /top/* /learn/* /sitemap.xml /robots.txt
 		templates @seo {
 			mime text/html text/plain text/xml application/xml
 		}
+		file_server
+	}
+
+	# a coin or a list that does not exist: a real 404, or a search engine would keep the page
+	handle_errors 404 {
+		root * /srv
+		rewrite * /404.html
 		file_server
 	}
 

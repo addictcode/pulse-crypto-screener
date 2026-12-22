@@ -147,7 +147,7 @@ export function mountLangSwitch(el: HTMLElement) {
       const onTwin = document.documentElement.dataset.pageLang === 'ru';
       if (twin && (next === 'ru' || onTwin)) {
         save('lang', next);
-        location.href = new URL(twin, location.href).href + location.hash;
+        location.href = new URL(twin, location.href).href + location.search + location.hash;
       } else {
         setLang(next);
       }

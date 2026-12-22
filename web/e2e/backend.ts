@@ -1,7 +1,7 @@
 import type { Page, WebSocketRoute } from '@playwright/test';
 
 import type { Summary } from '../src/api';
-import type { CandleDto, StreamMessage, SymbolMetrics, TelegramLinks } from '../src/types';
+import type { CandleDto, PremiumOffer, Signal, SiteLinks, StreamMessage, SymbolMetrics } from '../src/types';
 
 const row = (symbol: string, price: number, ch24h: number, vol24h: number, over: Partial<SymbolMetrics> = {}): SymbolMetrics => ({
   symbol, price, ch1m: 0.05, ch5m: 0.3, ch15m: 0.6, ch1h: 1.1, ch24h, high24h: price * 1.04, low24h: price * 0.95, vol24h,
@@ -17,6 +17,11 @@ export const ROWS: SymbolMetrics[] = [
   row('DOGEUSDT', 0.087, 6.1, 480e6),
   row('XRPUSDT', 1.42, -7.3, 900e6, { ch5m: -2.2 }),
 ];
+
+/** A stored signal, `ago` minutes old. */
+export const signal = (id: number, type: Signal['type'], symbol: string, value: number, direction: number, ago = 3): Signal => ({
+  id, type, symbol, value, direction, time: Date.now() - ago * 60_000, price: 1, title: `${symbol} ${type}`, detail: '', ret5m: null, ret15m: null, ret1h: null,
+});
 
 /** Flat-ish candles ending now, so the chart has something to draw and a scale to click on. */
 export function candles(price: number, stepSeconds: number, count = 300): CandleDto[] {
@@ -50,7 +55,7 @@ export interface FakeBackend {
 /** Call before `page.goto`: answers /api and plays /ws/market. */
 /** @param feedAge how old the server says the exchange's data is, in ms (summary and status) */
 /** @param down when the server says Pulse was not running in the period (/api/status/downtime) */
-export async function fakeBackend(page: Page, options: { links?: TelegramLinks; feedAge?: number; down?: Array<{ from: string; to: string }> } = {}): Promise<FakeBackend> {
+export async function fakeBackend(page: Page, options: { links?: SiteLinks; premium?: PremiumOffer; explain?: { en: string; ru: string; ai: boolean }; signals?: Signal[]; feedAge?: number; down?: Array<{ from: string; to: string }> } = {}): Promise<FakeBackend> {
   // tests start as a returning visitor: the first-visit card would sit on top of what they click
   await page.addInitScript(() => {
     if (!localStorage.getItem('pulse.welcomed')) localStorage.setItem('pulse.welcomed', 'true');
@@ -62,7 +67,7 @@ export async function fakeBackend(page: Page, options: { links?: TelegramLinks; 
     rows: ROWS.map((r) => ({ symbol: r.symbol, price: r.price, ch5m: r.ch5m, ch24h: r.ch24h, vol24h: r.vol24h })),
     liquidations: [],
     walls: { ts: Date.now(), walls: [], coverage: { BTCUSDT: 0.1 } },
-    signals: [],
+    signals: options.signals ?? [],
     tape: [],
     sparklines: Object.fromEntries(ROWS.map((r) => [r.symbol, [1, 1.01, 0.99, 1.02, 1.03]])),
     feedAge: options.feedAge ?? 300,
@@ -140,6 +145,30 @@ export async function fakeBackend(page: Page, options: { links?: TelegramLinks; 
       ? route.fulfill({ json: { days: 7, checked: 38, confirmed: 37, lastRun: new Date().toISOString() } })
       : route.fulfill({ json: [] }),
   );
+  await page.route(/\/api\/signals\/\d+\/explain$/, (route) =>
+    route.fulfill({ json: options.explain ?? { en: 'It moved fast, by the rules.', ru: 'Быстрое движение, по правилам.', ai: false } }),
+  );
+  await page.route('**/api/coin?**', (route) => {
+    const symbol = new URL(route.request().url()).searchParams.get('symbol');
+    const row = ROWS.find((r) => r.symbol === symbol);
+    return row ? route.fulfill({ json: { row, signals: state.signals.filter((s) => s.symbol === symbol), feedAge: options.feedAge ?? 300 } }) : route.fulfill({ status: 404 });
+  });
+  await page.route('**/api/premium', (route) => route.fulfill({ json: options.premium ?? { enabled: false, stars: 0, days: 0, perksEn: [], perksRu: [] } }));
+  // the server's part of a coin's page or a list, small but of the same shape
+  await page.route('**/api/page/**', (route) => {
+    const url = new URL(route.request().url());
+    const ru = url.searchParams.get('lang') === 'ru';
+    const [, kind, name] = /\/api\/page\/(\w+)\/([^/]+)$/.exec(url.pathname)!;
+    const to = ru ? '/ru' : '';
+    if (kind === 'top') {
+      const rows = ROWS.map((r) => `<tr><td><a href="${to}/coin/${r.symbol.replace('USDT', '')}/">${r.symbol.replace('USDT', '')}</a></td><td>${r.price}</td><td><span class="up">${r.ch24h}%</span></td><td>$1.0B</td></tr>`).join('');
+      return route.fulfill({ contentType: 'text/html', body: `<h1>${ru ? 'Топ растущих монет' : 'Top gainers'}</h1><p class="si-lede">x</p><p class="si-lists"><a href="${to}/top/gainers/" aria-current="page">1</a></p><table class="si-table"><thead><tr><th>1</th><th>2</th><th>3</th><th>4</th></tr></thead><tbody>${rows}</tbody></table>` });
+    }
+    const row = ROWS.find((r) => r.symbol === `${decodeURIComponent(name)}USDT`);
+    if (!row) return route.fulfill({ status: 204 });
+    const hero = `<h1>${name}</h1><p class="co-price"><b id="co-price">${row.price}</b> <span id="co-day">0%</span> <small>${ru ? 'за сутки' : 'in 24 hours'}</small></p>`;
+    return route.fulfill({ contentType: 'text/html', body: url.searchParams.get('part') === 'hero' ? hero : `<section class="co-facts"><h2>${ru ? 'Цифры за сутки' : 'The day in numbers'}</h2><dl><div><dt>x</dt><dd>1</dd></div></dl></section>` });
+  });
   await page.route('**/api/setups**', (route) =>
     route.fulfill({
       json: {
