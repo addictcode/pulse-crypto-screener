@@ -1,5 +1,5 @@
 import { connect, type Market } from './market';
-import type { CandleDto, Liquidation, OutcomeStats, Positioning, SetupBoard, Signal, SymbolMetrics, TapeItem, TelegramLinks, VenueGap, Wall } from './types';
+import type { CandleDto, CoinAnswer, Explanation, PremiumOffer, SiteLinks, Liquidation, OutcomeStats, Positioning, SetupBoard, Signal, SignalAudit, SymbolMetrics, TapeItem, TelegramLinks, VenueGap, Wall } from './types';
 
 /**
  * Built as the standalone demo: no Pulse server, the page talks to the exchanges itself. Set at
@@ -51,13 +51,35 @@ export async function setupBoard(): Promise<SetupBoard> {
   return STANDALONE ? { open: [], closed: [], stats: [], since: null } : getJson('/api/setups');
 }
 
-/** The bot and the channel the site may link to; the demo has neither. */
-export async function telegramLinks(): Promise<TelegramLinks> {
-  return STANDALONE ? { bot: '', channel: '' } : getJson('/api/links');
+let links: Promise<SiteLinks> | null = null;
+
+/** Where the site's buttons lead, asked once a page; the demo has nowhere to lead. */
+export function siteLinks(): Promise<SiteLinks> {
+  links ??= STANDALONE ? Promise.resolve({ bot: '', channel: '' }) : getJson<SiteLinks>('/api/links');
+  return links;
 }
+
+/** The bot and the channel the site may link to. */
+export const telegramLinks = (): Promise<TelegramLinks> => siteLinks();
+
+export const coin = (symbol: string): Promise<CoinAnswer> => getJson(`/api/coin?symbol=${encodeURIComponent(symbol)}`);
+
+export const explain = (signalId: number): Promise<Explanation> => getJson(`/api/signals/${signalId}/explain`);
+
+export const premiumOffer = (): Promise<PremiumOffer> => getJson('/api/premium');
 
 export async function signalStats(days: number): Promise<OutcomeStats[]> {
   return STANDALONE ? [] : getJson(`/api/signals/stats?days=${days}`);
+}
+
+/** When Pulse was not running in the period (UptimeLog on the server); null without a server. */
+export async function downtime(days: number): Promise<{ share: number; down: Array<{ from: string | number; to: string | number }> } | null> {
+  return STANDALONE ? null : getJson(`/api/status/downtime?days=${days}`);
+}
+
+/** How many of the period's sampled signals the exchange's candles confirmed; null without a server. */
+export async function signalAudit(days: number): Promise<SignalAudit | null> {
+  return STANDALONE ? null : getJson(`/api/signals/audit?days=${days}`);
 }
 
 /**
@@ -84,6 +106,8 @@ export interface Summary {
   tape: TapeItem[];
   /** Two hours of the pairs the events name, for the phone feed's cards. */
   sparklines: Record<string, number[]>;
+  /** Milliseconds since the exchange's newest frame on the server; null before the first. */
+  feedAge?: number | null;
 }
 
 /** How often the landing asks; the server rebuilds the answer at most every 2 seconds. */
@@ -102,6 +126,7 @@ export function applySummary(market: Market, summary: Summary) {
   market.apply({ type: 'outcomes', items: summary.signals });
   market.apply({ type: 'tape', items: summary.tape });
   if (summary.sparklines && Object.keys(summary.sparklines).length) market.apply({ type: 'sparklines', series: summary.sparklines });
+  market.setFeedAge(summary.feedAge);
 }
 
 /**
@@ -140,6 +165,25 @@ export function pollSummary(market: Market): { ready: Promise<void>; stop(): voi
       document.removeEventListener('visibilitychange', onVisible);
     },
   };
+}
+
+/**
+ * While the terminal holds the stream: asks the server now and then how old the exchange's data
+ * is (the stream itself keeps ticking when the exchange is quiet). Light: no history.
+ */
+export function watchFeedAge(market: Market) {
+  if (STANDALONE) return;
+  const ask = async () => {
+    if (document.hidden) return;
+    try {
+      const status = await getJson<{ feedAge: number | null }>('/api/status/full?history=false');
+      market.setFeedAge(status.feedAge);
+    } catch {
+      // the stream's own silence says the rest
+    }
+  };
+  void ask();
+  setInterval(() => void ask(), 15_000);
 }
 
 /** The landing's feed: the summary on the server, the demo's own feed without one. */

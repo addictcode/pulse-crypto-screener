@@ -32,6 +32,66 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://{{.Host}}/ru/play/"/>
   </url>
   <url>
+    <loc>https://{{.Host}}/feed/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://{{.Host}}/feed/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://{{.Host}}/ru/feed/"/>
+  </url>
+  <url>
+    <loc>https://{{.Host}}/ru/feed/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://{{.Host}}/feed/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://{{.Host}}/ru/feed/"/>
+  </url>
+  <url>
+    <loc>https://{{.Host}}/learn/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://{{.Host}}/learn/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://{{.Host}}/ru/learn/"/>
+  </url>
+  <url>
+    <loc>https://{{.Host}}/ru/learn/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://{{.Host}}/learn/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://{{.Host}}/ru/learn/"/>
+  </url>
+  <url>
+    <loc>https://{{.Host}}/learn/liquidations/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://{{.Host}}/learn/liquidations/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://{{.Host}}/ru/learn/liquidations/"/>
+  </url>
+  <url>
+    <loc>https://{{.Host}}/ru/learn/liquidations/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://{{.Host}}/learn/liquidations/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://{{.Host}}/ru/learn/liquidations/"/>
+  </url>
+  <url>
+    <loc>https://{{.Host}}/learn/funding/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://{{.Host}}/learn/funding/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://{{.Host}}/ru/learn/funding/"/>
+  </url>
+  <url>
+    <loc>https://{{.Host}}/ru/learn/funding/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://{{.Host}}/learn/funding/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://{{.Host}}/ru/learn/funding/"/>
+  </url>
+  <url>
+    <loc>https://{{.Host}}/learn/open-interest/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://{{.Host}}/learn/open-interest/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://{{.Host}}/ru/learn/open-interest/"/>
+  </url>
+  <url>
+    <loc>https://{{.Host}}/ru/learn/open-interest/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://{{.Host}}/learn/open-interest/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://{{.Host}}/ru/learn/open-interest/"/>
+  </url>
+  <url>
+    <loc>https://{{.Host}}/learn/pumps/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://{{.Host}}/learn/pumps/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://{{.Host}}/ru/learn/pumps/"/>
+  </url>
+  <url>
+    <loc>https://{{.Host}}/ru/learn/pumps/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://{{.Host}}/learn/pumps/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://{{.Host}}/ru/learn/pumps/"/>
+  </url>
+  <url>
     <loc>https://{{.Host}}/app/</loc>
   </url>
 </urlset>

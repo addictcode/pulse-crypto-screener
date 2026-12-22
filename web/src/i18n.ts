@@ -1,13 +1,18 @@
-import { RU } from './locale-ru';
 import { load, save } from './storage';
 
 export type Lang = 'en' | 'ru' | 'es' | 'tr';
 
-/** Draft translations, for the public pages only; loaded only by those who read them. */
-const DRAFTS: Partial<Record<Lang, () => Promise<Record<string, string>>>> = {
+/**
+ * The dictionaries, each its own file loaded only by those who read it: an English visitor from
+ * TikTok downloads no Russian (the whole site's, terminal included, about 9 KB compressed). Spanish
+ * and Turkish are drafts, for the public pages only.
+ */
+const DICTS: Partial<Record<Lang, () => Promise<Record<string, string>>>> = {
+  ru: () => import('./locale-ru').then((m) => m.RU),
   es: () => import('./locale-es').then((m) => m.ES),
   tr: () => import('./locale-tr').then((m) => m.TR),
 };
+const DRAFT_LANGS: Lang[] = ['es', 'tr'];
 
 /**
  * The languages this page speaks: the public pages list theirs in <html data-langs>, the terminal
@@ -39,8 +44,13 @@ function detect(): Lang {
 
 export const lang: Lang = detect();
 /** Whether the words on screen are a draft translation (the footer says so). */
-export const draft = lang in DRAFTS;
-const dict: Record<string, string> = lang === 'ru' ? RU : draft ? await DRAFTS[lang]!() : {};
+export const draft = DRAFT_LANGS.includes(lang);
+const dict: Record<string, string> = DICTS[lang] ? { ...(await DICTS[lang]!()) } : {};
+
+/** Words of one page only (locale-status.ts), added to the dictionary by that page before it speaks. */
+export function extend(extra: Partial<Record<Lang, Record<string, string>>>) {
+  Object.assign(dict, extra[lang] ?? {});
+}
 
 /** `t('{n} walls', { n: 3 })`: translate, then fill the placeholders. */
 export function t(text: string, vars?: Record<string, string | number>): string {
@@ -61,6 +71,8 @@ export function setLang(next: Lang) {
  */
 export function localize(root: ParentNode = document) {
   document.documentElement.lang = lang;
+  // links to what only the server has (/status/): the demo on GitHub Pages runs without one
+  if (import.meta.env.VITE_STANDALONE === '1') root.querySelectorAll('[data-server-only]').forEach((el) => el.remove());
   if (draft && root === document) {
     const note = document.createElement('span');
     note.className = 'draft-note';
@@ -88,17 +100,54 @@ export function localize(root: ParentNode = document) {
  * it: two addresses a search engine can see. The terminal has no twin and reloads in place.
  */
 export function mountLangSwitch(el: HTMLElement) {
-  el.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((button) => {
+  const buttons = [...el.querySelectorAll<HTMLButtonElement>('[data-lang]')];
+  // on a phone the four languages do not fit next to the terminal button: the switch shows only the
+  // current one (landing.css), and tapping it unfolds the others below it
+  const folded = () => buttons.some((b) => getComputedStyle(b).display === 'none');
+  const fold = (open: boolean) => {
+    el.classList.toggle('open', open);
+    buttons.find((b) => b.dataset.lang === lang)?.setAttribute('aria-expanded', String(open));
+  };
+  let row = 0;
+  for (const button of buttons) if (button.dataset.lang !== lang) button.style.setProperty('--row', String(row++));
+  document.addEventListener('click', (e) => {
+    if (el.classList.contains('open') && !el.contains(e.target as Node)) fold(false);
+  });
+  // the keyboard: arrows walk the languages (unfolding a folded switch), Escape folds it back
+  el.addEventListener('keydown', (e) => {
+    const current = buttons.find((b) => b.dataset.lang === lang);
+    if (e.key === 'Escape' && el.classList.contains('open')) {
+      fold(false);
+      current?.focus();
+      e.preventDefault();
+      return;
+    }
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    if (folded() && !el.classList.contains('open')) fold(true);
+    const shown = buttons.filter((b) => getComputedStyle(b).display !== 'none');
+    const at = shown.indexOf(document.activeElement as HTMLButtonElement);
+    shown[(at + step + shown.length) % shown.length]?.focus();
+  });
+  el.addEventListener('focusout', (e) => {
+    if (el.classList.contains('open') && !el.contains(e.relatedTarget as Node)) fold(false);
+  });
+  buttons.forEach((button) => {
     button.setAttribute('aria-pressed', String(button.dataset.lang === lang));
     button.addEventListener('click', () => {
       const next = button.dataset.lang as Lang;
-      if (next === lang) return;
+      if (next === lang) {
+        if (el.classList.contains('open') || folded()) fold(!el.classList.contains('open'));
+        return;
+      }
+      fold(false);
       const twin = el.dataset.twin;
       // the English page of a visitor who reads Russian is translated in place, not a twin
       const onTwin = document.documentElement.dataset.pageLang === 'ru';
       if (twin && (next === 'ru' || onTwin)) {
         save('lang', next);
-        location.href = new URL(twin, location.href).href + location.hash;
+        location.href = new URL(twin, location.href).href + location.search + location.hash;
       } else {
         setLang(next);
       }

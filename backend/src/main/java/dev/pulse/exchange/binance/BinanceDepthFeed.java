@@ -4,6 +4,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
@@ -170,7 +171,7 @@ class BinanceDepthFeed {
     }
 
     private static String stream(String symbol) {
-        return symbol.toLowerCase() + "@depth@500ms";
+        return symbol.toLowerCase(Locale.ROOT) + "@depth@500ms";
     }
 
     private static void pause(long millis) {

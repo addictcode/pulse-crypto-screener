@@ -136,14 +136,19 @@ public class AccountService {
         users.findById(userId).orElseThrow().setWatchlistOnly(watchlistOnly);
     }
 
-    /** @return false if the symbol was already there */
+    public enum Watched { ADDED, ALREADY, FULL }
+
+    /** @param max how many symbols this person may keep; a longer list from before the limit stays */
     @Transactional
-    public boolean watch(long userId, String symbol) {
+    public Watched watch(long userId, String symbol, int max) {
         if (watchlist.existsByUserIdAndSymbol(userId, symbol)) {
-            return false;
+            return Watched.ALREADY;
+        }
+        if (watchlist.countByUserId(userId) >= max) {
+            return Watched.FULL;
         }
         watchlist.save(WatchlistItem.of(userId, symbol));
-        return true;
+        return Watched.ADDED;
     }
 
     /** @return false if the symbol was not on the watchlist */

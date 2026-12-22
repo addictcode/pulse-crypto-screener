@@ -5,6 +5,7 @@ import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
@@ -101,7 +102,7 @@ public class BinanceAdapter implements ExchangeAdapter {
 
     private void openStreams() {
         List<String> streams = new ArrayList<>(MARKET_WIDE_STREAMS);
-        instruments.forEach(i -> streams.add(i.symbol().toLowerCase() + "@kline_1m"));
+        instruments.forEach(i -> streams.add(i.symbol().toLowerCase(Locale.ROOT) + "@kline_1m"));
         URI uri = URI.create(config.streamUrl());
         int perConnection = config.maxStreamsPerConnection();
         for (int from = 0, n = 0; from < streams.size(); from += perConnection, n++) {
@@ -199,6 +200,37 @@ public class BinanceAdapter implements ExchangeAdapter {
     @Scheduled(fixedDelay = 10_000)
     void watchdog() {
         connections.forEach(c -> c.restartIfStale(config.staleAfter()));
+    }
+
+    /** Pairs filled in from REST per round: 40 × weight 2 every 20 s is 240 of the 2400 a minute. */
+    static final int GAPS_PER_ROUND = 40;
+
+    /**
+     * After the stream dropped, the minutes it missed are holes in every pair's candles, and the
+     * 5-minute and hour changes are computed across them. The missing history comes back from REST,
+     * a few dozen pairs at a time; a long outage of all 530 pairs is whole again in about five minutes.
+     */
+    @Scheduled(fixedDelay = 20_000, initialDelay = 60_000)
+    void fillCandleGaps() {
+        if (historyLoaded.get() == 0) {
+            return; // still starting: the full history load is on its way
+        }
+        List<String> symbols = sink.takeCandleGaps(GAPS_PER_ROUND);
+        if (symbols.isEmpty()) {
+            return;
+        }
+        List<Future<?>> pending = new ArrayList<>();
+        for (String symbol : symbols) {
+            pending.add(workers.submit(() -> {
+                try {
+                    sink.onCandleHistory(symbol, rest.historyKlines(symbol, config.klineHistory()));
+                } catch (RuntimeException e) {
+                    log.debug("Binance: refilling klines for {} failed: {}", symbol, e.getMessage());
+                }
+            }));
+        }
+        awaitAll(pending);
+        log.info("Binance: filled in missed candles of {} pairs from REST", symbols.size());
     }
 
     @Override

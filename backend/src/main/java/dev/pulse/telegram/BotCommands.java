@@ -1,5 +1,7 @@
 package dev.pulse.telegram;
 
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
@@ -9,6 +11,11 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import dev.pulse.alert.AlertRejected;
+import dev.pulse.explain.ExplainService;
+import dev.pulse.explain.Explanation;
+import dev.pulse.premium.PlanLimits;
+import dev.pulse.premium.PremiumService;
 import dev.pulse.account.AccountService;
 import dev.pulse.account.DeliverySettings;
 import dev.pulse.alert.AlertService;
@@ -35,6 +42,7 @@ final class BotCommands {
     static final List<TelegramApi.Command> MENU = List.of(
             new TelegramApi.Command("signals", "Signal types, on/off and thresholds"),
             new TelegramApi.Command("last", "Latest signals"),
+            new TelegramApi.Command("why", "A coin's latest event in plain words: /why BTC"),
             new TelegramApi.Command("stats", "What the price did after each kind of signal"),
             new TelegramApi.Command("status", "What the screener sees right now"),
             new TelegramApi.Command("digest", "The last 24 hours: sharpest moves, liquidations, walls"),
@@ -57,6 +65,7 @@ final class BotCommands {
     }
 
     private static final Pattern DURATION = Pattern.compile("(\\d{1,3})\\s*([mhd])");
+    private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("dd.MM HH:mm", Locale.ROOT).withZone(ZoneOffset.UTC);
     private static final int LAST_DEFAULT = 5;
     private static final int LAST_MAX = 15;
     private static final int STATS_DEFAULT_DAYS = 7;
@@ -68,10 +77,14 @@ final class BotCommands {
     private final OrderBookStore books;
     private final DensityScanner density;
     private final AlertService alerts;
+    private final PremiumService premium;
+    private final ExplainService explain;
 
     BotCommands(AccountService accounts, SignalHistory history, MarketStore market, OrderBookStore books, DensityScanner density,
-                AlertService alerts) {
+                AlertService alerts, PremiumService premium, ExplainService explain) {
         this.alerts = alerts;
+        this.premium = premium;
+        this.explain = explain;
         this.accounts = accounts;
         this.history = history;
         this.market = market;
@@ -103,6 +116,7 @@ final class BotCommands {
                 case "/unwatch" -> unwatch(userId, arg1, ru);
                 case "/watchlist" -> watchlist(userId, ru);
                 case "/scope" -> scope(userId, arg1, ru);
+                case "/why" -> why(userId, arg1, ru);
                 case "/last" -> last(arg1, ru);
                 case "/stats" -> stats(arg1, ru);
                 case "/alert" -> alert(userId, arg1, arg2, ru);
@@ -110,6 +124,8 @@ final class BotCommands {
                 case "/unalert" -> unalert(userId, arg1, ru);
                 default -> w(ru, "Unknown command. /help lists what I understand.", "Не знаю такой команды. /help — что я понимаю.");
             };
+        } catch (AlertRejected e) {
+            return escape(ru ? rejectedRu(e) : e.getMessage());
         } catch (IllegalArgumentException e) {
             return escape(e.getMessage());
         }
@@ -156,6 +172,27 @@ final class BotCommands {
                 <i>Market data, not a forecast and not financial advice.</i>""";
     }
 
+    /** The first message to someone who came for one coin. */
+    static String welcomeToCoin(boolean ru) {
+        return w(ru, """
+                I will write when something sharp happens to it: a fast move, a burst of volume, liquidations.
+
+                /watch ETH - add one more coin
+                /scope all - the whole market instead
+                /why BTC - a coin's latest event in plain words
+                /stop - pause everything
+
+                <i>Market data, not a forecast and not financial advice.</i>""", """
+                Напишу, когда с ней произойдёт что-то резкое: быстрое движение, всплеск объёма, ликвидации.
+
+                /watch ETH добавит ещё одну монету
+                /scope all включит весь рынок
+                /why BTC объяснит последнее событие монеты простыми словами
+                /stop поставит всё на паузу
+
+                <i>Рыночные данные, не прогноз и не финансовый совет.</i>""");
+    }
+
     static String help(boolean ru) {
         if (ru) {
             return """
@@ -171,6 +208,7 @@ final class BotCommands {
                     /alert <i>тикер цена</i> — сообщить один раз, когда цена дойдёт, например /alert BTC 85000
                     /alerts, /unalert <i>номер | тикер</i> — твои ценовые алерты
                     /last <i>[n]</i> — последние сигналы
+                    /why <i>тикер</i> — последнее событие монеты простыми словами
                     /stats <i>[дни]</i> — что делала цена после каждого вида сигнала
                     /status — что скринер видит прямо сейчас
                     /digest — сутки: самые резкие движения, ликвидации, стены
@@ -194,6 +232,7 @@ final class BotCommands {
                 /alert <i>symbol price</i> - tell me once when the price gets there, e.g. /alert BTC 85000
                 /alerts, /unalert <i>number | symbol</i> - your price alerts
                 /last <i>[n]</i> - latest signals
+                /why <i>symbol</i> - the coin's latest event in plain words
                 /stats <i>[days]</i> - what the price did after each kind of signal
                 /status - what the screener sees right now
                 /digest - the last 24 hours: sharpest moves, liquidations, largest walls
@@ -313,9 +352,46 @@ final class BotCommands {
 
     private String watch(long userId, String arg, boolean ru) {
         String symbol = symbol(arg, ru);
-        return accounts.watch(userId, symbol)
-                ? w(ru, Text.base(symbol) + " added to your watchlist.", Text.base(symbol) + " — в избранном.")
-                : w(ru, Text.base(symbol) + " is already on your watchlist.", Text.base(symbol) + " уже в избранном.");
+        int max = limits(userId).watchlist();
+        return switch (accounts.watch(userId, symbol, max)) {
+            case ADDED -> w(ru, Text.base(symbol) + " added to your watchlist.", Text.base(symbol) + " — в избранном.");
+            case ALREADY -> w(ru, Text.base(symbol) + " is already on your watchlist.", Text.base(symbol) + " уже в избранном.");
+            case FULL -> w(ru, "Your watchlist is full: " + max + " pairs. /unwatch removes one.",
+                    "Избранное заполнено, пар: " + max + ". /unwatch уберёт лишнюю.") + more(ru);
+        };
+    }
+
+    private PlanLimits limits(long userId) {
+        return premium.limits(accounts.settings(userId).telegramChatId(), Instant.now());
+    }
+
+    /** Where a limit can be raised, said only while there is something to buy. */
+    private String more(boolean ru) {
+        return premium.enabled() ? w(ru, " /premium raises the limit.", " /premium увеличит предел.") : "";
+    }
+
+    private String rejectedRu(AlertRejected e) {
+        return switch (e.reason()) {
+            case NOT_A_PRICE -> "Уровень должен быть ценой больше нуля.";
+            case CURRENT_PRICE -> "Это текущая цена.";
+            case LIMIT -> "Алертов уже предельное число. Сначала убери один через /unalert.";
+            case DUPLICATE -> "Алерт на этой цене уже есть.";
+        };
+    }
+
+    /** The coin's latest event in plain words; the model's words are part of premium while it is on sale. */
+    private String why(long userId, String arg, boolean ru) {
+        String symbol = symbol(arg, ru);
+        List<Signal> last = history.recentFor(symbol, 1);
+        if (last.isEmpty()) {
+            return w(ru, "Nothing sharp has happened to " + Text.base(symbol) + " yet.", "С " + Text.base(symbol) + " пока ничего резкого не происходило.");
+        }
+        boolean ai = !premium.enabled() || premium.active(accounts.settings(userId).telegramChatId(), Instant.now());
+        Signal event = last.getFirst();
+        Explanation text = explain.explain(event, ai);
+        return "<b>" + escape(Text.base(symbol)) + ", " + WHEN.format(Instant.ofEpochMilli(event.time())) + " UTC</b>\n"
+                + escape(text.in(ru)) + "\n<i>" + (text.ai() ? w(ru, "Written by AI from the event's numbers. ", "Написал ИИ по числам события. ") : "")
+                + w(ru, "Not financial advice.", "Не финансовый совет.") + "</i>";
     }
 
     private String unwatch(long userId, String arg, boolean ru) {
@@ -378,7 +454,7 @@ final class BotCommands {
             throw new IllegalArgumentException(w(ru, "No live price for " + Text.base(symbol) + " yet, try again in a moment.",
                     "Живой цены " + Text.base(symbol) + " пока нет, попробуй через минуту."));
         }
-        PriceAlert created = alerts.create(userId, symbol, number(levelArg, ru), price);
+        PriceAlert created = alerts.create(userId, symbol, number(levelArg, ru), price, limits(userId).alerts());
         double away = (created.level() / price - 1) * 100;
         return w(ru, "Alert set: " + describe(created) + ".\nNow " + Text.price(price) + ", " + Text.pct(away, 2) + " away.",
                 "Алерт поставлен: " + describe(created, true) + ".\nСейчас " + Text.price(price) + ", до уровня " + Text.pct(away, 2) + ".");
@@ -405,7 +481,7 @@ final class BotCommands {
             throw new IllegalArgumentException(w(ru, "Which one? /unalert 12 by number, or /unalert BTC for a whole pair. /alerts lists them.",
                     "Какой? /unalert 12 по номеру или /unalert BTC для всей пары. Список — /alerts."));
         }
-        if (arg.chars().allMatch(Character::isDigit)) {
+        if (arg.length() <= 18 && arg.chars().allMatch(Character::isDigit)) {
             return alerts.remove(userId, Long.parseLong(arg))
                     ? w(ru, "Alert " + arg + " removed.", "Алерт " + arg + " убран.")
                     : w(ru, "No alert number " + arg + ". /alerts lists them.", "Алерта с номером " + arg + " нет. Список — /alerts.");
@@ -427,9 +503,13 @@ final class BotCommands {
         return Text.base(alert.symbol()) + (alert.above() ? w(ru, " above ", " выше ") : w(ru, " below ", " ниже ")) + Text.price(alert.level());
     }
 
-    private static double number(String arg, boolean ru) {
+    /** Commas in groups of three are thousands (85,000); any other comma is a decimal one: 0,45 is 0.45. */
+    private static final Pattern THOUSANDS = Pattern.compile("[1-9]\\d{0,2}(,\\d{3})+(\\.\\d+)?");
+
+    static double number(String arg, boolean ru) {
+        String plain = arg.replace("$", "").replace("_", "");
         try {
-            return Double.parseDouble(arg.replace(",", "").replace("$", "").replace("_", ""));
+            return Double.parseDouble(THOUSANDS.matcher(plain).matches() ? plain.replace(",", "") : plain.replace(',', '.'));
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException(w(ru, "\"" + arg + "\" is not a price.", "«" + arg + "» — не цена."));
         }

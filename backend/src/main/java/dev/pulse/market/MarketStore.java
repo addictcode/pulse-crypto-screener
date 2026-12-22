@@ -8,12 +8,15 @@ import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
@@ -23,6 +26,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class MarketStore implements MarketSink {
 
+    private static final Logger log = LoggerFactory.getLogger(MarketStore.class);
+
     private static final int RECENT_LIQUIDATIONS = 100;
 
     private final Map<String, SymbolState> states = new ConcurrentHashMap<>();
@@ -30,6 +35,7 @@ public class MarketStore implements MarketSink {
     private final Queue<Liquidation> pendingLiquidations = new ConcurrentLinkedQueue<>();
     private final Deque<Liquidation> recentLiquidations = new ArrayDeque<>();
     private final LiquidationTally tally = new LiquidationTally(System.currentTimeMillis());
+    private volatile long outlierLoggedAt;
 
     @Override
     public void onInstruments(List<Instrument> instruments) {
@@ -43,7 +49,7 @@ public class MarketStore implements MarketSink {
 
     @Override
     public void onTicker(TickerUpdate ticker) {
-        update(ticker.symbol(), s -> s.applyTicker(ticker));
+        update(ticker.symbol(), s -> held(ticker.symbol(), ticker.lastPrice(), s.applyTicker(ticker)));
     }
 
     @Override
@@ -53,7 +59,38 @@ public class MarketStore implements MarketSink {
 
     @Override
     public void onCandle(String symbol, Candle candle) {
-        update(symbol, s -> s.applyCandle(candle));
+        update(symbol, s -> held(symbol, candle.close(), s.applyCandle(candle)));
+    }
+
+    /** A held-back price is worth a line in the log, at most once a minute: a flood means a broken stream. */
+    private void held(String symbol, double price, boolean taken) {
+        if (taken) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - outlierLoggedAt >= 60_000) {
+            outlierLoggedAt = now;
+            log.warn("Held back an outlier price for {}: {} (the next update decides; {} dropped so far)", symbol, price, rejectedPrices());
+        }
+    }
+
+    @Override
+    public List<String> takeCandleGaps(int max) {
+        List<String> out = new ArrayList<>();
+        for (Map.Entry<String, SymbolState> e : states.entrySet()) {
+            if (out.size() >= max) {
+                break;
+            }
+            if (e.getValue().takeGap()) {
+                out.add(e.getKey());
+            }
+        }
+        return out;
+    }
+
+    /** Streamed prices dropped as outliers since start, over all pairs (SymbolState#plausible). */
+    public long rejectedPrices() {
+        return states.values().stream().mapToLong(SymbolState::rejectedPrices).sum();
     }
 
     @Override
@@ -122,6 +159,12 @@ public class MarketStore implements MarketSink {
 
     public List<String> symbols() {
         return states.keySet().stream().sorted().toList();
+    }
+
+    /** One pair; empty when it is not listed or has not traded yet. */
+    public Optional<SymbolMetrics> metrics(String symbol, long now) {
+        SymbolState state = states.get(symbol);
+        return state == null || state.price() <= 0 ? Optional.empty() : Optional.of(state.toMetrics(now));
     }
 
     public List<SymbolMetrics> snapshot(long now) {

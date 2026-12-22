@@ -107,8 +107,13 @@ final class TelegramFormat {
         return Optional.of(Text.pct((now / s.price() - 1) * 100, 2));
     }
 
-    static String alert(AlertFired fired) {
+    static String alert(AlertFired fired, boolean ru) {
         PriceAlert a = fired.alert();
+        if (ru) {
+            return "<b>" + Text.base(a.symbol()) + (a.above() ? ": цена поднялась до " : ": цена опустилась до ") + Text.price(a.level()) + "</b>\n"
+                    + "Сейчас " + Text.price(fired.price()) + ".\n"
+                    + "<i>Ценовой алерт, " + CLOCK.format(Instant.now()) + " UTC</i>";
+        }
         return "<b>" + Text.base(a.symbol()) + (a.above() ? " rose to " : " fell to ") + Text.price(a.level()) + "</b>\n"
                 + "Now " + Text.price(fired.price()) + ".\n"
                 + "<i>Price alert, " + CLOCK.format(Instant.now()) + " UTC</i>";

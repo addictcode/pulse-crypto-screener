@@ -1,0 +1,29 @@
+databaseChangeLog:
+  - changeSet:
+      id: 018-signal-explanation
+      author: pulse
+      comment: >
+        What the model wrote about a signal (dev.pulse.explain): asked for once, then served from
+        here. asked_at also counts today's requests, so a restart does not reset the daily limit.
+        A row without text is a request that gave nothing usable; it is not repeated.
+      changes:
+        - createTable:
+            tableName: signal_explanation
+            columns:
+              - column: { name: signal_id, type: bigint, constraints: { primaryKey: true, primaryKeyName: pk_signal_explanation } }
+              - column: { name: text_en, type: varchar(1000) }
+              - column: { name: text_ru, type: varchar(1000) }
+              - column: { name: model, type: varchar(64), constraints: { nullable: false } }
+              - column: { name: asked_at, type: timestamp with time zone, constraints: { nullable: false } }
+        - addForeignKeyConstraint:
+            constraintName: fk_signal_explanation_signal
+            baseTableName: signal_explanation
+            baseColumnNames: signal_id
+            referencedTableName: signal
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - createIndex:
+            indexName: ix_signal_explanation_asked
+            tableName: signal_explanation
+            columns:
+              - column: { name: asked_at }

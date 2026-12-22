@@ -32,8 +32,8 @@ export function phoneMode(phone: boolean, firstVisit: boolean, hash: string): Ph
 
 export const isPhone = () => window.matchMedia(PHONE).matches;
 
-/** Saved by the landing page and the record, not by the terminal: they do not make a visit a return. */
-const NOT_TERMINAL = new Set(['pulse.lang', 'pulse.recordDays']);
+/** Saved by the landing page, the record and the simple feed, not by the terminal: they do not make a visit a return. */
+const NOT_TERMINAL = new Set(['pulse.lang', 'pulse.recordDays', 'pulse.feedFilter', 'pulse.watchlists']);
 
 /** True when this browser has no terminal settings yet. Ask before anything is saved. */
 export function nothingStored(): boolean {

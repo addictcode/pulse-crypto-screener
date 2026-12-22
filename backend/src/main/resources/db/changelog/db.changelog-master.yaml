@@ -25,3 +25,13 @@ databaseChangeLog:
       file: db/changelog/changes/012-push-subscription.yaml
   - include:
       file: db/changelog/changes/013-bot-language-weekly.yaml
+  - include:
+      file: db/changelog/changes/014-client-error.yaml
+  - include:
+      file: db/changelog/changes/015-signal-audit.yaml
+  - include:
+      file: db/changelog/changes/016-uptime.yaml
+  - include:
+      file: db/changelog/changes/017-signal-day.yaml
+  - include:
+      file: db/changelog/changes/018-signal-explanation.yaml

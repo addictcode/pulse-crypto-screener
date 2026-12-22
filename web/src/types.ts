@@ -96,6 +96,14 @@ export interface SetupBoard {
 }
 
 /** Mirror of dev.pulse.signal.OutcomeStats: how one kind of signal played out. */
+/** The nightly check of signals against the exchange's minute candles (SignalAudit). */
+export interface SignalAudit {
+  days: number;
+  checked: number;
+  confirmed: number;
+  lastRun: string | null;
+}
+
 export interface OutcomeStats {
   type: SignalType;
   direction: number;
@@ -177,4 +185,34 @@ export interface CandleDto {
 export interface TelegramLinks {
   bot: string;
   channel: string;
+}
+
+/** The whole of GET /api/links (dev.pulse.api.LinksController). */
+export interface SiteLinks extends TelegramLinks {
+  /** An exchange's referral link, shown as advertising; an empty name means none. */
+  partner?: { name: string; url: string };
+  premium?: boolean;
+}
+
+/** GET /api/coin: one coin for its page (dev.pulse.api.CoinController). */
+export interface CoinAnswer {
+  row: SymbolMetrics;
+  signals: Signal[];
+  feedAge: number | null;
+}
+
+/** GET /api/signals/{id}/explain; `ai` tells who wrote it. */
+export interface Explanation {
+  en: string;
+  ru: string;
+  ai: boolean;
+}
+
+/** GET /api/premium: what is on sale, if anything. */
+export interface PremiumOffer {
+  enabled: boolean;
+  stars: number;
+  days: number;
+  perksEn: string[];
+  perksRu: string[];
 }

@@ -1,0 +1,15 @@
+/* One event, one line: the simple feed and the landing's preview of it. */
+.ev-list { list-style: none; }
+.ev-row { border-bottom: 1px solid var(--rule); }
+.ev-row a { display: flex; align-items: center; gap: 16px; min-height: 84px; padding: 14px 0; color: inherit; text-decoration: none; }
+.ev-main { flex: 1 1 0; min-width: 0; }
+.ev-text { display: block; font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; }
+.ev-sym { color: #fff; font-weight: 600; }
+.ev-num { font-weight: 600; white-space: nowrap; }
+.ev-meta { display: block; margin-top: 4px; color: var(--ink-3); font-size: 14px; }
+.ev-spark { flex: none; width: clamp(64px, 18vw, 120px); height: 40px; opacity: .8; transition: opacity .15s; }
+.ev-spark path { fill: none; stroke: currentColor; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+@media (hover: hover) {
+  .ev-row a:hover .ev-sym { text-decoration: underline; text-underline-offset: 3px; }
+  .ev-row a:hover .ev-spark { opacity: 1; }
+}

@@ -44,8 +44,8 @@ class AlertWatcherIT {
 
     @Test
     void firesOnceWhenThePriceGetsThere() {
-        PriceAlert up = alerts.create(userId, "ALRTUSDT", 2.5, 2.0);
-        PriceAlert down = alerts.create(userId, "ALRTUSDT", 1.5, 2.0);
+        PriceAlert up = alerts.create(userId, "ALRTUSDT", 2.5, 2.0, 50);
+        PriceAlert down = alerts.create(userId, "ALRTUSDT", 1.5, 2.0, 50);
         assertThat(up.above()).isTrue();
         assertThat(down.above()).isFalse();
 
@@ -62,16 +62,16 @@ class AlertWatcherIT {
 
     @Test
     void refusesAlertsThatMakeNoSense() {
-        alerts.create(userId, "ALRTUSDT", 3.0, 2.0);
+        alerts.create(userId, "ALRTUSDT", 3.0, 2.0, 50);
 
-        assertThatThrownBy(() -> alerts.create(userId, "ALRTUSDT", 3.0, 2.0)).hasMessageContaining("already an alert");
-        assertThatThrownBy(() -> alerts.create(userId, "ALRTUSDT", 2.0, 2.0)).hasMessageContaining("current price");
-        assertThatThrownBy(() -> alerts.create(userId, "ALRTUSDT", -1, 2.0)).hasMessageContaining("positive");
+        assertThatThrownBy(() -> alerts.create(userId, "ALRTUSDT", 3.0, 2.0, 50)).hasMessageContaining("already an alert");
+        assertThatThrownBy(() -> alerts.create(userId, "ALRTUSDT", 2.0, 2.0, 50)).hasMessageContaining("current price");
+        assertThatThrownBy(() -> alerts.create(userId, "ALRTUSDT", -1, 2.0, 50)).hasMessageContaining("positive");
     }
 
     @Test
     void oneUserCannotRemoveAnothersAlert() {
-        PriceAlert mine = alerts.create(userId, "ALRTUSDT", 4.0, 2.0);
+        PriceAlert mine = alerts.create(userId, "ALRTUSDT", 4.0, 2.0, 50);
         long stranger = accounts.telegramUser(ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE)).getId();
 
         assertThat(alerts.remove(stranger, mine.id())).isFalse();

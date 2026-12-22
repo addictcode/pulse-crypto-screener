@@ -1,16 +1,20 @@
+// first: listens for errors before the rest of the page runs
+import './client-errors';
 import '@fontsource-variable/unbounded';
 import '@fontsource-variable/onest';
 import './theme.css';
 import './landing.css';
 
-import { age, base, pct, px, tone, usd } from './format';
+import { coinHref } from './coin-href';
+import { eventRows, refreshTimes, rowHtml } from './event-rows';
+import { base, pct, px, tone, usd } from './format';
 import { localize, mountLangSwitch, t } from './i18n';
-import { STANDALONE, setupBoard, startSummary } from './api';
+import { STANDALONE, startSummary } from './api';
 import { Market } from './market';
 import type { VoxelPlanet } from './planet';
-import { alertRow, tapeLabel, tapeRow } from './tape';
-import type { SetupBoard } from './types';
+import { tapeLabel } from './tape';
 import { loadTelegramTargets, mountTelegram, telegramAnchor } from './telegram';
+import { mountStaleBanner } from './stale';
 import { hit } from './visit';
 
 localize();
@@ -56,7 +60,7 @@ if (hasWebgl && !savesData) {
           tip.style.transform = `translate3d(${x + (left ? -14 : 14)}px, ${y + 14}px, 0) translateX(${left ? '-100%' : '0'})`;
           tip.hidden = false;
         },
-        onPick: (coin) => (location.href = `app/#screener:${coin.symbol}`),
+        onPick: (coin) => (location.href = coinHref(coin.symbol)),
       });
       refreshPlanet();
       stage();
@@ -173,7 +177,7 @@ function renderTicker() {
     const top = [...market.rows.values()].sort((a, b) => b.vol24h - a.vol24h).slice(0, 24);
     if (!top.length) return;
     const item = (symbol: string) =>
-      `<a href="app/#screener:${symbol}" data-sym="${symbol}"><b>${base(symbol)}</b><span class="p"></span><span class="c"></span></a>`;
+      `<a href="${coinHref(symbol)}" data-sym="${symbol}"><b>${base(symbol)}</b><span class="p"></span><span class="c"></span></a>`;
     // a short market is repeated until one run is wider than any screen
     const run = top.map((r) => item(r.symbol)).join('').repeat(Math.ceil(24 / top.length));
     // two runs in a row: the track slides by exactly one of them and starts over unseen
@@ -207,10 +211,6 @@ setInterval(renderTicker, 2_000);
 
 function renderStats() {
   $('s-pairs').textContent = market.rows.size ? String(market.rows.size) : '–';
-  $('s-books').textContent = market.coverage.size ? String(market.coverage.size) : t('syncing');
-  const minute = market.tape.filter((t) => t.time > Date.now() - 60_000).length;
-  $('s-tape').textContent = String(minute);
-  $('tape-rate').textContent = t('{n} / min', { n: minute });
   const since = Date.now() - 5 * 60_000;
   const liquidated = market.liquidations.filter((l) => l.time >= since).reduce((sum, l) => sum + l.price * l.quantity, 0);
   $('s-liq').textContent = usd(liquidated);
@@ -218,76 +218,22 @@ function renderStats() {
 setInterval(renderStats, 1_000);
 market.snapshot.on(renderStats);
 
-/** As many rows as the frame is tall (see .live-tape in landing.css). */
-const TAPE_ROWS = 11;
+/** The feed's own lines (feed-page.ts), the latest few. */
+const PREVIEW = 5;
 
-function renderTape(fresh: Set<string> = new Set()) {
-  const rows = [
-    ...market.tape.map((t) => ({ time: t.time, key: `${t.time}:${t.symbol}:${t.kind}`, html: tapeRow(t) })),
-    ...market.signals.map((s) => ({ time: s.time, key: `s${s.id}`, html: alertRow(s) })),
-  ]
-    .sort((a, b) => b.time - a.time)
-    .slice(0, TAPE_ROWS);
-  if (!rows.length) return;
-  $('tape-preview').innerHTML = rows
-    .map((r) => (fresh.has(r.key) ? r.html.replace('class="tape-row', 'class="tape-row enter') : r.html))
-    .join('');
+function renderFeed() {
+  const rows = eventRows(market, STANDALONE).slice(0, PREVIEW);
+  if (!rows.length) {
+    if (market.rows.size) $('feed-preview').innerHTML = `<li class="empty-note">${t('It is quiet: nothing sharp has happened lately.')}</li>`;
+    return;
+  }
+  $('feed-preview').innerHTML = rows.map((r) => rowHtml(r, market.sparklines.get(r.symbol), coinHref(r.symbol, r.id))).join('');
 }
-market.newTape.on((items) => renderTape(new Set(items.map((t) => `${t.time}:${t.symbol}:${t.kind}`))));
-market.newSignals.on((items) => renderTape(new Set(items.map((s) => `s${s.id}`))));
-
-function renderWalls() {
-  const walls = market.walls
-    .filter((w) => Math.abs(w.distance) <= 1)
-    .sort((a, b) => b.size - a.size)
-    .slice(0, 7);
-  if (!walls.length) return;
-  const max = walls[0].size;
-  // headers only for screen readers: the columns explain themselves on screen
-  const head = `<thead class="sr"><tr><th>${t('Symbol')}</th><th>${t('Side')}</th><th>${t('Size')}</th><th>${t('Share of the largest')}</th><th>${t('Distance')}</th><th>${t('Age')}</th></tr></thead>`;
-  $('walls-preview').innerHTML = `${head}<tbody>${walls
-    .map(
-      (w) => `<tr>
-        <td>${base(w.symbol)}</td>
-        <td class="${w.side === 'BID' ? 'up' : 'down'}">${w.side === 'BID' ? t('Bid') : t('Ask')}</td>
-        <td class="r">${usd(w.size)}</td>
-        <td class="barcell"><span class="bar" style="width:${Math.max(3, (w.size / max) * 100).toFixed(0)}%;background:var(--${w.side === 'BID' ? 'up' : 'down'})"></span></td>
-        <td class="r hot">${pct(w.distance, 2)}</td>
-        <td class="r mute">${age(w.age)}</td>
-      </tr>`,
-    )
-    .join('')}</tbody>`;
-}
-market.wallsUpdated.on(renderWalls);
-
-/** Feature cell: every wall within 2% as a tick, bids left of the price line, asks right. */
-function renderWallStrip() {
-  const walls = market.walls.filter((w) => Math.abs(w.distance) <= 2);
-  const max = Math.max(1, ...walls.map((w) => w.size));
-  const x = (d: number) => 150 + (d / 2) * 145;
-  $('wall-strip').innerHTML =
-    '<line class="axis" x1="0" x2="300" y1="56" y2="56"/><line class="price" x1="150" x2="150" y1="0" y2="64"/>' +
-    walls
-      .map((w) => {
-        const h = 6 + Math.sqrt(w.size / max) * 44;
-        return `<rect x="${x(w.distance).toFixed(1)}" y="${(56 - h).toFixed(1)}" width="2" height="${h.toFixed(1)}" fill="var(--${w.side === 'BID' ? 'up' : 'down'})" opacity="${Math.min(1, 0.35 + w.age / 600).toFixed(2)}"/>`;
-      })
-      .join('');
-}
-market.wallsUpdated.on(renderWallStrip);
-
-/** Feature cell: the latest tape badges, as a taste of what the detectors call out. */
-function renderChips() {
-  $('signal-chips').innerHTML = market.tape
-    .slice(0, 8)
-    .map((t) => {
-      const row = tapeRow(t);
-      const badge = row.match(/<span class="badge[^>]*>[^<]*<\/span>/)?.[0] ?? '';
-      return badge.replace('</span>', ` ${base(t.symbol)}</span>`);
-    })
-    .join('');
-}
-market.newTape.on(renderChips);
+market.snapshot.on(renderFeed);
+market.newSignals.on(renderFeed);
+market.newTape.on(renderFeed);
+market.sparklinesUpdated.on(renderFeed);
+setInterval(() => refreshTimes($('feed-preview')), 15_000);
 
 function renderMovers() {
   const movers = [...market.rows.values()]
@@ -305,48 +251,6 @@ market.snapshot.on(renderMovers);
 setInterval(renderMovers, 3_000);
 
 /**
- * The setups the server is following right now and how the finished ones ended. Open trades are
- * priced from the live market, in R: 1R is the distance from the entry to the stop.
- */
-let board: SetupBoard | null = null;
-function renderSetups() {
-  if (!board) return;
-  const closed = board.stats.reduce((sum, s) => sum + s.trades, 0);
-  const wins = board.stats.reduce((sum, s) => sum + s.wins, 0);
-  const net = board.stats.reduce((sum, s) => sum + s.netR, 0);
-  $('su-stats').hidden = closed === 0;
-  $('su-n').textContent = String(closed);
-  $('su-win').textContent = closed ? `${Math.round((wins / closed) * 100)}%` : '';
-  $('su-net').textContent = inR(net, 1);
-  $('su-net').className = tone(net);
-  $('su-since').textContent = board.open.length ? t('Open now: {n}', { n: board.open.length }) : '';
-  $('su-note').hidden = closed > 0 || board.open.length > 0;
-  ($('su-open') as HTMLTableElement).tBodies[0].innerHTML = board.open
-    .slice(0, 4)
-    .map((s) => {
-      const price = market.rows.get(s.symbol)?.price;
-      const live = price === undefined ? null : (s.direction * (price - s.entry)) / Math.abs(s.entry - s.stop);
-      return `<tr><td>${base(s.symbol)}</td><td class="${s.direction > 0 ? 'up' : 'down'}">${s.direction > 0 ? t('long') : t('short')}</td><td class="mute">${s.timeframe}</td><td class="r">${px(s.entry)}</td><td class="r ${tone(live)}">${live === null ? '' : inR(live, 2)}</td></tr>`;
-    })
-    .join('');
-}
-const inR = (value: number, digits: number) => `${value < 0 ? '−' : '+'}${Math.abs(value).toFixed(digits)}R`;
-if (STANDALONE) {
-  $('su-note').textContent = t('The journal is kept by the Pulse server; this demo runs without one.');
-} else {
-  const loadSetups = () =>
-    setupBoard()
-      .then((next) => {
-        board = next;
-        renderSetups();
-      })
-      .catch(() => undefined);
-  void loadSetups();
-  setInterval(loadSetups, 30_000);
-  setInterval(renderSetups, 3_000);
-}
-
-/**
  * Telegram on the first screen takes the place of "See it live" at exactly its width, with a
  * short label, so nothing on the screen moves or wraps when it arrives (on a phone a longer button
  * would push the row onto two lines; the layout-shift budget in e2e watches this). The bot comes
@@ -362,6 +266,9 @@ void Promise.all([loadTelegramTargets(), document.fonts.ready]).then(([[first]])
   live.replaceWith(button);
 });
 void mountTelegram($('final-tg'), 'ghost');
+void mountTelegram($('tg-row'), 'ghost');
 
 // a poll of the summary, not the stream: the landing needs a fraction of it (see startSummary)
 void startSummary(market).catch(() => undefined);
+// the numbers stopped: the page says so instead of looking like a calm market
+mountStaleBanner(market, STANDALONE, '/status/');

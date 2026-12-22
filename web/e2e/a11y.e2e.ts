@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { fakeBackend, type FakeBackend } from './backend';
+import { fakeBackend, signal, type FakeBackend } from './backend';
 
 // Every page and the menus that open over it, checked with axe-core (the engine behind
 // Lighthouse's accessibility score): names for buttons, valid ARIA, landmarks, contrast.
@@ -59,10 +59,38 @@ for (const lang of ['en', 'ru']) {
       expect(await violations(page)).toEqual([]);
     });
 
+    test('the simple pages: the feed, a coin, a list, an article', async ({ page }) => {
+      await fakeBackend(page, { signals: [signal(7, 'DUMP', 'SOLUSDT', 2.4, -1), signal(6, 'VOLUME', 'WIFUSDT', 5.1, 0)] });
+      await page.goto('/feed/');
+      await expect(page.locator('.ev-row')).toHaveCount(2);
+      expect(await violations(page), 'feed').toEqual([]);
+      await page.goto('/coin/WIF/');
+      await expect(page.locator('#co-chart svg')).toBeVisible();
+      await expect(page.locator('#co-explain')).not.toBeEmpty();
+      expect(await violations(page), 'coin').toEqual([]);
+      await page.goto('/top/gainers/');
+      await expect(page.locator('.si-table')).toBeVisible();
+      expect(await violations(page), 'list').toEqual([]);
+      await page.goto('/learn/pumps/');
+      expect(await violations(page), 'article').toEqual([]);
+    });
+
     test('the record page', async ({ page }) => {
       await fakeBackend(page);
       await page.goto('/record/');
       await expect(page.locator('main')).toBeVisible();
+      expect(await violations(page)).toEqual([]);
+    });
+
+    test('the game, a round in play and its end', async ({ page }) => {
+      await fakeBackend(page);
+      await page.goto('/play/');
+      expect(await violations(page)).toEqual([]);
+      await page.locator('#pl-start').click();
+      await expect(page.locator('#pl-round')).toBeVisible();
+      expect(await violations(page)).toEqual([]);
+      await page.locator('.pl-pick').first().click();
+      await expect(page.locator('#pl-verdict')).not.toBeEmpty({ timeout: 5_000 });
       expect(await violations(page)).toEqual([]);
     });
 

@@ -8,6 +8,7 @@
 #   deploy/home.sh watch     keep it online: restart a dead tunnel and republish, until Ctrl+C
 #   deploy/home.sh autostart      run watch by itself whenever this user is logged in (macOS)
 #   deploy/home.sh autostart-off  undo that
+#   deploy/home.sh check     restore the newest dump in a throwaway container and compare the rows
 #   deploy/home.sh stop      stop everything (data stays in Docker volumes)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -23,8 +24,10 @@ compose() {
 }
 
 url() {
+  # cloudflared also logs its own API, https://api.trycloudflare.com, when a request to it fails:
+  # that is not the site's address
   for _ in $(seq 1 30); do
-    found=$(compose logs tunnel 2>/dev/null | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1 || true)
+    found=$(compose logs tunnel 2>/dev/null | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | grep -v '^https://api\.' | tail -1 || true)
     if [ -n "$found" ]; then
       echo "$found"
       return
@@ -52,7 +55,7 @@ heartbeat() {
 publish() {
   local address=$1 repo sha
   # the page on GitHub Pages follows only these, so anything else would quietly send people to the demo
-  if ! [[ "$address" =~ ^https://[a-z0-9-]+\.(trycloudflare\.com|duckdns\.org)$ ]]; then
+  if ! [[ "$address" =~ ^https://[a-z0-9-]+\.(trycloudflare\.com|duckdns\.org)$ ]] || [[ "$address" == https://api.* ]]; then
     echo "not an address the permanent link follows: $address (https://NAME.trycloudflare.com or https://NAME.duckdns.org)" >&2
     return 1
   fi
@@ -165,6 +168,10 @@ ENV
     curl -fsS -m 10 -o /dev/null http://localhost:8088/api/status && echo "site: answers on http://localhost:8088"
     echo "Pulse is at: $(url)"
     [ "$state" = healthy ]
+    ;;
+  check)
+    # a backup nobody restored is not a backup: the newest dump of ~/Backups/pulse, restored aside
+    PULSE_BACKUP_DIR="$HOME/Backups/pulse" deploy/restore-check.sh
     ;;
   autostart)
     # A LaunchAgent of the logged-in user: it has the keychain (for the GitHub CLI) and starts

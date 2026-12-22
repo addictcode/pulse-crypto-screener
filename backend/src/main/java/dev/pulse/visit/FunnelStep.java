@@ -10,6 +10,12 @@ import java.util.Optional;
 public enum FunnelStep {
     LANDING("landing", "site", true),
     APP("app", "app", true),
+    /** The simple feed and a coin's page: the way in for most people. */
+    FEED("feed", "feed", true),
+    COIN("coin", "coin", true),
+    /** Pages found through a search: the live lists and the articles. */
+    TOP("top", "top", true),
+    LEARN("learn", "read", true),
     RECORD("record", "rec", true),
     CLIP("clip", "clip", true),
     BOT_CLICK("bot-click", "→bot", true),

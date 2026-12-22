@@ -112,6 +112,7 @@ class PremiumBotIT {
         message(BUYER, "/premium");
 
         assertThat(awaitCall(c -> c.startsWith("sendMessage") && c.contains("Signals with no delay in the channel")
+                && c.contains("Up to 300 coins on your watchlist instead of 50")
                 && c.contains("250 Stars for 30 days"))).isTrue();
         assertThat(awaitCall(c -> c.startsWith("sendInvoice") && c.contains("\"currency\":\"XTR\"")
                 && c.contains("\"amount\":250") && c.contains("\"payload\":\"pulse-premium\"") && c.contains("\"chat_id\":501"))).isTrue();

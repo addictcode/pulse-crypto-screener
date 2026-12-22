@@ -4,3 +4,4 @@ Disallow: /api/
 Disallow: /ws/
 
 Sitemap: https://{{.Host}}/sitemap.xml
+Sitemap: https://{{.Host}}/sitemap-coins.xml

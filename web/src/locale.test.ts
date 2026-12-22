@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { ES } from './locale-es';
+import { SIMPLE } from './locale-simple';
+import { STATUS } from './locale-status';
 import { RU } from './locale-ru';
 import { TR } from './locale-tr';
 
@@ -29,7 +31,7 @@ function codeKeys(only?: string[]): string[] {
 function htmlKeys(path: string): string[] {
   const html = read(path);
   const keys: string[] = [];
-  for (const m of html.matchAll(/<title>([^<]*)<\/title>/g)) keys.push(m[1]);
+  for (const m of html.matchAll(/<title>([^<]*)<\/title>/g)) if (m[1] !== 'Pulse') keys.push(m[1]);
   for (const m of html.matchAll(/<[a-z0-9]+\b[^>]*\sdata-i18n(?=[\s>])[^>]*>([^<]*)</g)) keys.push(m[1]);
   for (const m of html.matchAll(/<([a-z0-9]+)\b[^>]*\sdata-i18n-html[^>]*>(.*?)<\/\1>/g)) keys.push(m[2]);
   for (const m of html.matchAll(/<[a-z0-9]+\b([^>]*\sdata-i18n-attrs="([^"]*)"[^>]*)>/g)) {
@@ -55,7 +57,7 @@ function dynamicKeys(): string[] {
     'Shorts liquidated', 'Longs liquidated', 'Near bid wall', 'Near ask wall',
     // glossary.ts: the explanations, and tour.ts: the steps, both reach t() through a variable
     ...[...read(join(src, 'glossary.ts')).matchAll(/^  [a-z]+: '((?:[^'\\]|\\.)*)',$/gm)].map((m) => m[1].replace(/\\'/g, "'")),
-    ...[...read(join(src, 'tour.ts')).matchAll(/^    (?:title|text): '([^']*)',$/gm)].map((m) => m[1]),
+    ...[...read(join(src, 'tour.ts')).matchAll(/^    (?:title|text|keyboard): '([^']*)',$/gm)].map((m) => m[1]),
     // the game's verdict, picked by play-game.ts#verdict
     ...[...read(join(src, 'play-game.ts')).matchAll(/return '([^']*)';/g)].map((m) => m[1]),
   ];
@@ -68,6 +70,8 @@ describe('Russian locale', () => {
     ...htmlKeys(join(src, '../index.html')),
     ...htmlKeys(join(src, '../record/index.html')),
     ...htmlKeys(join(src, '../play/index.html')),
+    ...htmlKeys(join(src, '../status/index.html')),
+    ...['feed', 'coin', 'top', 'learn', 'premium'].flatMap((page) => htmlKeys(join(src, `../${page}/index.html`))),
     ...dynamicKeys(),
   ];
 
@@ -76,12 +80,12 @@ describe('Russian locale', () => {
   });
 
   it('translates every string of the interface', () => {
-    const missing = [...new Set(keys)].filter((key) => !(key in RU));
+    const missing = [...new Set(keys)].filter((key) => !(key in RU) && !(key in STATUS.ru) && !(key in SIMPLE));
     expect(missing).toEqual([]);
   });
 
   it('keeps every placeholder of the original', () => {
-    const broken = Object.entries(RU).filter(([en, ru]) => {
+    const broken = Object.entries({ ...RU, ...SIMPLE }).filter(([en, ru]) => {
       const names = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
       return names(en) !== names(ru);
     });
@@ -90,15 +94,31 @@ describe('Russian locale', () => {
 
   it('has no entries left over from removed strings', () => {
     const used = new Set(keys);
-    expect(Object.keys(RU).filter((key) => !used.has(key))).toEqual([]);
+    expect(Object.keys({ ...RU, ...SIMPLE }).filter((key) => !used.has(key))).toEqual([]);
+    expect(Object.keys(SIMPLE).filter((key) => key in RU)).toEqual([]);
+  });
+});
+
+describe('the words of /status/', () => {
+  it('are in every language the page speaks, with the same placeholders', () => {
+    const names = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
+    for (const dict of [STATUS.ru, STATUS.es, STATUS.tr]) {
+      expect(Object.keys(dict).sort()).toEqual(Object.keys(STATUS.ru).sort());
+      expect(Object.entries(dict).filter(([en, tr]) => names(en) !== names(tr))).toEqual([]);
+    }
+  });
+
+  it('are not in the shared dictionaries as well', () => {
+    expect(Object.keys(STATUS.ru).filter((key) => key in RU)).toEqual([]);
   });
 });
 
 describe('draft translations of the public pages', () => {
   // the landing, the record and the game, with the modules they use; the terminal is English and Russian only
   const keys = [
-    ...codeKeys(['landing.ts', 'record.ts', 'play.ts', 'telegram.ts', 'tape.ts', 'format.ts']),
+    ...codeKeys(['landing.ts', 'event-text.ts', 'event-rows.ts', 'record.ts', 'play.ts', 'telegram.ts', 'tape.ts', 'format.ts', 'stale.ts', 'status.ts', 'ago.ts']),
     ...htmlKeys(join(src, '../index.html')),
+    ...htmlKeys(join(src, '../status/index.html')),
     ...htmlKeys(join(src, '../record/index.html')),
     ...htmlKeys(join(src, '../play/index.html')),
     ...[...read(join(src, 'play-game.ts')).matchAll(/return '([^']*)';/g)].map((m) => m[1]),
@@ -108,7 +128,8 @@ describe('draft translations of the public pages', () => {
 
   for (const [name, dict] of [['Spanish', ES], ['Turkish', TR]] as const) {
     it(`${name} covers every string of those pages`, () => {
-      expect([...new Set(keys)].filter((key) => !(key in dict))).toEqual([]);
+      const own = name === 'Spanish' ? STATUS.es : STATUS.tr;
+      expect([...new Set(keys)].filter((key) => !(key in dict) && !(key in own))).toEqual([]);
     });
 
     it(`${name} has nothing the Russian dictionary does not know`, () => {
