@@ -2,6 +2,8 @@ package dev.pulse.premium;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
@@ -11,7 +13,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * Who has premium and until when. Payments arrive from the bot; anything that should behave
- * differently for premium asks {@link #active}. Nothing does yet: free users get what they got.
+ * differently for premium asks {@link #active}: the limits of the bot and the AI's words in /why.
  */
 @Service
 @RequiredArgsConstructor
@@ -38,6 +40,28 @@ public class PremiumService {
 
     public boolean active(long chatId, Instant now) {
         return activeUntil(chatId, now).isPresent();
+    }
+
+    /** Someone who paid keeps the larger limits to the end of the period, even if the sale stops meanwhile. */
+    @Transactional(readOnly = true)
+    public PlanLimits limits(long chatId, Instant now) {
+        return active(chatId, now) ? properties.paid() : properties.free();
+    }
+
+    /** What premium gives, one line each: the limits as they are, then the configured extras. */
+    public List<String> perks(boolean ru, boolean ai) {
+        List<String> lines = new ArrayList<>();
+        PlanLimits free = properties.free();
+        PlanLimits paid = properties.paid();
+        lines.add(ru ? "До " + paid.watchlist() + " монет в избранном вместо " + free.watchlist()
+                : "Up to " + paid.watchlist() + " coins on your watchlist instead of " + free.watchlist());
+        lines.add(ru ? "До " + paid.alerts() + " ценовых алертов вместо " + free.alerts()
+                : "Up to " + paid.alerts() + " price alerts instead of " + free.alerts());
+        if (ai) {
+            lines.add(ru ? "Объяснения событий от ИИ в команде /why" : "Events explained by AI in /why");
+        }
+        lines.addAll(ru ? properties.perksRu() : properties.perks());
+        return lines;
     }
 
     /**

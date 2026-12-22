@@ -5,6 +5,7 @@ import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
@@ -101,7 +102,7 @@ public class BinanceAdapter implements ExchangeAdapter {
 
     private void openStreams() {
         List<String> streams = new ArrayList<>(MARKET_WIDE_STREAMS);
-        instruments.forEach(i -> streams.add(i.symbol().toLowerCase() + "@kline_1m"));
+        instruments.forEach(i -> streams.add(i.symbol().toLowerCase(Locale.ROOT) + "@kline_1m"));
         URI uri = URI.create(config.streamUrl());
         int perConnection = config.maxStreamsPerConnection();
         for (int from = 0, n = 0; from < streams.size(); from += perConnection, n++) {

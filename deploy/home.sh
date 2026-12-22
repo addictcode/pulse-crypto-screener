@@ -24,8 +24,10 @@ compose() {
 }
 
 url() {
+  # cloudflared also logs its own API, https://api.trycloudflare.com, when a request to it fails:
+  # that is not the site's address
   for _ in $(seq 1 30); do
-    found=$(compose logs tunnel 2>/dev/null | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1 || true)
+    found=$(compose logs tunnel 2>/dev/null | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | grep -v '^https://api\.' | tail -1 || true)
     if [ -n "$found" ]; then
       echo "$found"
       return
@@ -53,7 +55,7 @@ heartbeat() {
 publish() {
   local address=$1 repo sha
   # the page on GitHub Pages follows only these, so anything else would quietly send people to the demo
-  if ! [[ "$address" =~ ^https://[a-z0-9-]+\.(trycloudflare\.com|duckdns\.org)$ ]]; then
+  if ! [[ "$address" =~ ^https://[a-z0-9-]+\.(trycloudflare\.com|duckdns\.org)$ ]] || [[ "$address" == https://api.* ]]; then
     echo "not an address the permanent link follows: $address (https://NAME.trycloudflare.com or https://NAME.duckdns.org)" >&2
     return 1
   fi

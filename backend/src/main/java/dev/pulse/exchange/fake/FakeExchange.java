@@ -3,6 +3,7 @@ package dev.pulse.exchange.fake;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.SplittableRandom;
@@ -88,7 +89,7 @@ public class FakeExchange implements ExchangeAdapter {
         bookIds = new long[symbolCount];
         long now = System.currentTimeMillis();
         for (int i = 0; i < symbolCount; i++) {
-            String base = String.format("FAKE%03d", i);
+            String base = String.format(Locale.ROOT, "FAKE%03d", i);
             list.add(new Instrument(base + "USDT", base, "USDT"));
             index.put(base + "USDT", i);
             // a few large coins, a long tail of small ones, like the real list

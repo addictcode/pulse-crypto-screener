@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -198,7 +199,7 @@ final class BinanceStreamConnection implements WebSocket.Listener {
         if (ws == null || batch.isEmpty()) {
             return; // not connected yet: onOpen subscribes to the whole current set
         }
-        Thread.ofVirtual().name("binance-" + method.toLowerCase() + "-" + name).start(() -> send(ws, method, batch));
+        Thread.ofVirtual().name("binance-" + method.toLowerCase(Locale.ROOT) + "-" + name).start(() -> send(ws, method, batch));
     }
 
     private void send(WebSocket ws, String method, List<String> all) {

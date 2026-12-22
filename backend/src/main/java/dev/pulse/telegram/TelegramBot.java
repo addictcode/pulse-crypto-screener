@@ -17,6 +17,7 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
+import dev.pulse.explain.ExplainService;
 import dev.pulse.account.AccountService;
 import dev.pulse.account.DeliverySettings;
 import dev.pulse.alert.AlertFired;
@@ -60,6 +61,11 @@ class TelegramBot {
     private static final java.time.format.DateTimeFormatter DAY =
             java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH).withZone(ZoneOffset.UTC);
 
+    private static final java.time.format.DateTimeFormatter DAY_RU =
+            java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.ROOT).withZone(ZoneOffset.UTC);
+    /** A link from a coin's page, t.me/<bot>?start=coin-BTC: start puts that coin on the watchlist. */
+    static final String COIN_LINK = "coin-";
+
     private final PulseProperties.Telegram config;
     private final AccountService accounts;
     private final MarketStore market;
@@ -73,6 +79,7 @@ class TelegramBot {
     private final DensityScanner density;
     private volatile LocalDate digestPostedFor;
     private final PremiumService premium;
+    private final ExplainService explain;
     /** Mondays at this hour (UTC) every subscriber gets their week; negative: never. */
     private final int weeklyHour;
 
@@ -83,8 +90,9 @@ class TelegramBot {
 
     TelegramBot(PulseProperties properties, AccountService accounts, SignalHistory history, MarketStore market,
                 OrderBookStore books, DensityScanner density, AlertService alerts, VisitLog visits, TelegramLinks links,
-                PremiumService premium, @Value("${pulse.telegram.weekly-hour:9}") int weeklyHour) {
+                PremiumService premium, ExplainService explain, @Value("${pulse.telegram.weekly-hour:9}") int weeklyHour) {
         this.premium = premium;
+        this.explain = explain;
         this.weeklyHour = weeklyHour;
         this.config = properties.telegram();
         this.visits = visits;
@@ -93,7 +101,7 @@ class TelegramBot {
         this.density = density;
         this.accounts = accounts;
         this.market = market;
-        this.commands = new BotCommands(accounts, history, market, books, density, alerts);
+        this.commands = new BotCommands(accounts, history, market, books, density, alerts, premium, explain);
         this.channel = config.hasChannel()
                 ? new ChannelFeed(config.channelDelay(), config.channelPerHour(), config.channelStrength())
                 : null;
@@ -156,9 +164,10 @@ class TelegramBot {
     /** A price alert goes out at once, on its own thread: it is rare and must not wait behind a digest. */
     @EventListener
     void onAlert(AlertFired event) {
-        Long chat = accounts.settings(event.alert().userId()).telegramChatId();
+        DeliverySettings settings = accounts.settings(event.alert().userId());
+        Long chat = settings.telegramChatId();
         if (running && chat != null && (config.open() || isOwner(chat))) {
-            Thread.ofVirtual().name("telegram-alert").start(() -> reply(chat, TelegramFormat.alert(event)));
+            Thread.ofVirtual().name("telegram-alert").start(() -> reply(chat, TelegramFormat.alert(event, settings.russian(false))));
         }
     }
 
@@ -282,11 +291,11 @@ class TelegramBot {
             return;
         }
         if (command.equals("/premium")) {
-            premium(chat);
+            premium(chat, ru);
             return;
         }
         if (command.equals("/paysupport")) {
-            paySupport(chat, update);
+            paySupport(chat, update, ru);
             return;
         }
         if (command.equals("/digest")) {
@@ -315,14 +324,42 @@ class TelegramBot {
         boolean fresh = accounts.subscribe(chat);
         if (fresh) {
             // t.me/<bot>?start=site arrives as "/start site": the last step of the funnel
-            visits.count(LocalDate.now(ZoneOffset.UTC), FunnelStep.BOT_START, VisitSource.of(source));
+            visits.count(LocalDate.now(ZoneOffset.UTC), FunnelStep.BOT_START, VisitSource.of(coinLink(source) == null ? source : "site"));
         }
         if (brandNew) {
             accounts.setLang(chat, update.russian() ? "ru" : "en");
-            Presets.CALM.apply(accounts, accounts.telegramUser(chat).getId());
+            if (coinLink(source) == null) {
+                Presets.CALM.apply(accounts, accounts.telegramUser(chat).getId());
+            }
         }
         boolean ru = russian(chat, update);
+        if ("premium".equals(source)) {
+            // the button of /premium/ on the site: the price and the invoice at once
+            premium(chat, ru);
+            return;
+        }
+        String coin = coinLink(source);
+        if (coin != null) {
+            long userId = accounts.telegramUser(chat).getId();
+            reply(chat, commands.handle(userId, "/watch " + coin, ru));
+            if (!brandNew) {
+                return;
+            }
+            // whoever pressed "follow BTC" wants BTC, all of it, and not the rest of the market
+            if (!accounts.watchlistOf(userId).isEmpty()) {
+                accounts.setWatchlistOnly(userId, true);
+                reply(chat, BotCommands.welcomeToCoin(ru));
+                return;
+            }
+            Presets.CALM.apply(accounts, userId);
+        }
         replyWithButtons(chat, (fresh ? "" : ru ? "С возвращением.\n\n" : "Welcome back.\n\n") + BotCommands.welcome(ru), presetButtons(ru));
+    }
+
+    /** The coin a /start link names, or null when it names none. */
+    static String coinLink(String source) {
+        return source != null && source.startsWith(COIN_LINK) && source.length() > COIN_LINK.length()
+                ? source.substring(COIN_LINK.length()) : null;
     }
 
     /** The person's language: the one they chose or were given at /start, else their Telegram app's. */
@@ -410,19 +447,24 @@ class TelegramBot {
         return sent;
     }
 
+    private static String day(Instant at, boolean ru) {
+        return (ru ? DAY_RU : DAY).format(at);
+    }
+
     /** What premium gives and, when it is on sale, an invoice in Stars. Switched off, it only says so. */
-    private void premium(long chat) {
+    private void premium(long chat, boolean ru) {
         PremiumProperties p = premium.properties();
         if (!premium.enabled()) {
-            reply(chat, "Premium is not on sale. Pulse is free, and what you get now stays free.");
+            reply(chat, ru ? "Премиум не продаётся. Pulse бесплатный, и то, что есть сейчас, бесплатным останется."
+                    : "Premium is not on sale. Pulse is free, and what you get now stays free.");
             return;
         }
         StringBuilder text = new StringBuilder("<b>").append(TelegramFormat.escape(p.title())).append("</b>\n");
-        p.perks().forEach(perk -> text.append("• ").append(TelegramFormat.escape(perk)).append('\n'));
-        text.append('\n').append(p.priceStars()).append(" Stars for ").append(p.days()).append(" days.");
-        premium.activeUntil(chat, Instant.now()).ifPresent(until -> text.append(" Yours runs until ")
-                .append(DAY.format(until)).append(" UTC; paying now adds to it."));
-        text.append("\n<i>Questions about a payment: /paysupport.</i>");
+        premium.perks(ru, explain.aiEnabled()).forEach(perk -> text.append("• ").append(TelegramFormat.escape(perk)).append('\n'));
+        text.append('\n').append(p.priceStars()).append(ru ? " Stars, дней: " : " Stars for ").append(p.days()).append(ru ? "." : " days.");
+        premium.activeUntil(chat, Instant.now()).ifPresent(until -> text.append(ru ? " Твой премиум до " : " Yours runs until ")
+                .append(day(until, ru)).append(ru ? " UTC, новая оплата добавит срок." : " UTC; paying now adds to it."));
+        text.append(ru ? "\n<i>Вопросы по оплате: /paysupport.</i>" : "\n<i>Questions about a payment: /paysupport.</i>");
         reply(chat, text.toString());
         try {
             api.sendInvoice(chat, p.title(), p.description(), PremiumProperties.PAYLOAD, p.title() + ", " + p.days() + " days", p.priceStars());
@@ -447,14 +489,17 @@ class TelegramBot {
             return;
         }
         Instant until = premium.recordPayment(chat, payment.chargeId(), payment.amount(), Instant.now());
-        reply(chat, "Thank you! Premium is on until " + DAY.format(until) + " UTC.");
+        boolean ru = "ru".equals(accounts.telegramUser(chat).getLang());
+        reply(chat, ru ? "Спасибо! Премиум включён до " + day(until, true) + " UTC." : "Thank you! Premium is on until " + day(until, false) + " UTC.");
         tellOwner("telegram-premium", "Premium: chat " + chat + " paid " + payment.amount() + " Stars, until " + DAY.format(until)
                 + " UTC. Charge <code>" + TelegramFormat.escape(payment.chargeId()) + "</code>");
     }
 
     /** Telegram asks every bot that sells to answer /paysupport; the owner gets the message. */
-    private void paySupport(long chat, TelegramUpdate update) {
-        reply(chat, "Write what went wrong with the payment in the same message as /paysupport, e.g. "
+    private void paySupport(long chat, TelegramUpdate update, boolean ru) {
+        reply(chat, ru ? "Напиши, что не так с оплатой, в том же сообщении, что и /paysupport, например "
+                + "<code>/paysupport списалось дважды</code>. Владелец прочитает и ответит здесь, возврат приходит в Stars."
+                : "Write what went wrong with the payment in the same message as /paysupport, e.g. "
                 + "<code>/paysupport paid twice</code>. The owner reads it and answers here; refunds go back in Stars.");
         String text = update.text().trim();
         if (text.contains(" ")) {

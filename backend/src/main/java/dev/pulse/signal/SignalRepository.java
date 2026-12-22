@@ -15,6 +15,8 @@ interface SignalRepository extends JpaRepository<SignalEntity, Long> {
 
     long countByFiredAtAfter(Instant since);
 
+    boolean existsByFiredAtBetween(Instant from, Instant to);
+
     List<SignalEntity> findByFiredAtAfterOrderByFiredAtAsc(Instant since);
 
     List<SignalEntity> findByFiredAtBetweenAndRet5mIsNull(Instant from, Instant to);

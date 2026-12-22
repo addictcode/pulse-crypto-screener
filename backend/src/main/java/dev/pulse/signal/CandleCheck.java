@@ -1,6 +1,7 @@
 package dev.pulse.signal;
 
 import java.util.List;
+import java.util.Locale;
 
 import dev.pulse.market.Candle;
 
@@ -70,13 +71,13 @@ final class CandleCheck {
             double move = (peak / base - 1) * 100;
             double claimed = Math.abs(value);
             if ((up ? move : -move) < claimed * CONFIRM) {
-                return Result.failed("candles show %+.1f%%, the signal says %s%.1f%%".formatted(move, up ? "+" : "-", claimed));
+                return Result.failed(String.format(Locale.ROOT, "candles show %+.1f%%, the signal says %s%.1f%%", move, up ? "+" : "-", claimed));
             }
         }
         return Result.CONFIRMED;
     }
 
     private static String num(double v) {
-        return String.format(java.util.Locale.ROOT, "%.6g", v);
+        return String.format(Locale.ROOT, "%.6g", v);
     }
 }

@@ -1,6 +1,7 @@
 package dev.pulse.setup;
 
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Optional;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -46,7 +47,7 @@ public class SetupTracker {
                 SetupTrade closed = journal.close(trade.id(), end.status(), end.exit(), SetupRules.resultR(trade.plan(), end.exit()), now);
                 if (closed != null) {
                     events.publishEvent(new SetupClosed(closed));
-                    log.info("Setups: {} {} {} at {}, {}R", closed.symbol(), closed.timeframe(), closed.status(), end.exit(), String.format("%.2f", closed.resultR()));
+                    log.info("Setups: {} {} {} at {}, {}R", closed.symbol(), closed.timeframe(), closed.status(), end.exit(), String.format(Locale.ROOT, "%.2f", closed.resultR()));
                 }
             });
         }

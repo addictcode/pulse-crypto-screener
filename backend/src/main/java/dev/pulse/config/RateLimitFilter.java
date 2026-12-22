@@ -50,7 +50,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
         // default board of SetupController), so a crowd costs nothing more. Limited, ten phones
         // behind one operator's IPv4 address (CGNAT) polling it would already run the address out.
         // With parameters the request is not the cached one and stays limited.
-        return !path.startsWith("/api/") || (CACHED.contains(path) && request.getQueryString() == null);
+        // The parts of public pages are cached too, and only pairs that exist are built (PageService);
+        // a search engine walking the site must not be turned away.
+        return !path.startsWith("/api/") || path.startsWith("/api/page/") || (CACHED.contains(path) && request.getQueryString() == null);
     }
 
     @Override

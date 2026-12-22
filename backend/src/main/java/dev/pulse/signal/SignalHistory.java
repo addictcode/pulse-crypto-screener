@@ -1,5 +1,6 @@
 package dev.pulse.signal;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -8,6 +9,7 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
@@ -69,6 +71,11 @@ public class SignalHistory {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public Optional<Signal> byId(long id) {
+        return repository.findById(id).map(SignalEntity::toSignal);
+    }
+
     /** Oldest first, for replaying state such as cooldowns. */
     @Transactional(readOnly = true)
     public List<Signal> since(Instant since) {
@@ -78,6 +85,20 @@ public class SignalHistory {
     @Transactional(readOnly = true)
     public long countSince(Instant since) {
         return repository.countByFiredAtAfter(since);
+    }
+
+    /**
+     * Whether Pulse was watching on each of the {@code days} before {@code until}: a day without a
+     * single signal on the whole market is a day it was off. Only then "nothing happened" is known.
+     */
+    @Transactional(readOnly = true)
+    public boolean watchedEveryDay(Instant until, int days) {
+        for (int day = 1; day <= days; day++) {
+            if (!repository.existsByFiredAtBetween(until.minus(Duration.ofDays(day)), until.minus(Duration.ofDays(day - 1L)).minusMillis(1))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Signals fired inside the window that have no outcome for this horizon yet. */

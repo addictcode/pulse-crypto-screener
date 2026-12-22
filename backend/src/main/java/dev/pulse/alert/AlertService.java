@@ -19,8 +19,6 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AlertService {
 
-    public static final int MAX_PER_USER = 50;
-
     private final PriceAlertRepository repository;
     private volatile List<PriceAlert> waiting = List.of();
 
@@ -44,23 +42,24 @@ public class AlertService {
 
     /**
      * @param price the current price, which decides the side the alert fires from
-     * @throws IllegalArgumentException with a message for the user when the alert makes no sense
+     * @param max   how many waiting alerts this person may have
+     * @throws AlertRejected when the alert makes no sense or there are too many
      */
     @Transactional
-    public PriceAlert create(long userId, String symbol, double level, double price) {
+    public PriceAlert create(long userId, String symbol, double level, double price, int max) {
         if (level <= 0 || Double.isNaN(level) || Double.isInfinite(level)) {
-            throw new IllegalArgumentException("The level has to be a positive price.");
+            throw new AlertRejected(AlertRejected.Reason.NOT_A_PRICE, "The level has to be a positive price.");
         }
         if (level == price) {
-            throw new IllegalArgumentException("That is the current price.");
+            throw new AlertRejected(AlertRejected.Reason.CURRENT_PRICE, "That is the current price.");
         }
-        if (repository.countByUserIdAndFiredAtIsNull(userId) >= MAX_PER_USER) {
-            throw new IllegalArgumentException("That is the limit of " + MAX_PER_USER + " alerts. Remove one with /unalert first.");
+        if (repository.countByUserIdAndFiredAtIsNull(userId) >= max) {
+            throw new AlertRejected(AlertRejected.Reason.LIMIT, "That is the limit of " + max + " alerts. Remove one with /unalert first.");
         }
         boolean duplicate = repository.findByUserIdAndSymbolAndFiredAtIsNull(userId, symbol).stream()
                 .anyMatch(a -> a.getLevel() == level);
         if (duplicate) {
-            throw new IllegalArgumentException("There is already an alert at that price.");
+            throw new AlertRejected(AlertRejected.Reason.DUPLICATE, "There is already an alert at that price.");
         }
         PriceAlert created = repository.save(PriceAlertEntity.of(userId, symbol, level, level > price)).toAlert();
         refresh();

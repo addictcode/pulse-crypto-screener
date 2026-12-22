@@ -139,9 +139,34 @@ pulse:
     days: 30
     title: Pulse Premium
     description: Support Pulse and get the extras below for 30 days. Market data, not financial advice.
-    # what premium gives, as shown in /premium; describing it does not switch anything on
+    # what everyone may keep in the bot, and what premium raises it to; /premium and the page
+    # /premium/ take their words from these numbers
+    free:
+      watchlist: 50
+      alerts: 50
+    paid:
+      watchlist: 300
+      alerts: 300
+    # more lines for the list; describing something here does not switch it on
     perks:
       - Supports the development of Pulse
+    perks-ru:
+      - Поддержка разработки Pulse
+  # Events explained in plain words by Claude (dev.pulse.explain). Off by default: then, and past the
+  # daily limit, the explanation is written by rules. The key is read from ANTHROPIC_API_KEY.
+  ai:
+    enabled: ${PULSE_AI_ENABLED:false}
+    model: ${PULSE_AI_MODEL:claude-opus-5-6}
+    # requests to the model a day (UTC): the ceiling of what a crowd of visitors can cost
+    daily-limit: ${PULSE_AI_DAILY_LIMIT:200}
+    # older events are explained by rules: nobody needs the model for last week's pump
+    max-age: 24h
+    timeout: 30s
+  # A referral link of an exchange on the coin pages, always marked as advertising. Empty: no link.
+  # {base} in the address is replaced by the coin, e.g. BTC.
+  partner:
+    name: ${PULSE_PARTNER_NAME:}
+    url: ${PULSE_PARTNER_URL:}
   # Web push without Telegram. Off until both VAPID keys are set (deploy/vapid-keys.mjs makes a
   # pair); without them the site does not offer notifications at all.
   push:

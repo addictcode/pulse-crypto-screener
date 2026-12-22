@@ -147,6 +147,20 @@ class OpenBotIT {
     }
 
     @Test
+    void followingACoinFromItsPageSendsThatCoinOnly() {
+        long follower = 91;
+        message(follower, "/start coin-WIF");
+        assertThat(awaitSent(body -> body.contains("\"chat_id\":91") && body.contains("WIF added to your watchlist"))).isTrue();
+        assertThat(awaitSent(body -> body.contains("\"chat_id\":91") && body.contains("something sharp happens to it"))).isTrue();
+
+        long userId = accounts.telegramUser(follower).getId();
+        assertThat(accounts.watchlistOf(userId)).containsExactly("WIFUSDT");
+        assertThat(accounts.settings(userId).watchlistOnly()).isTrue();
+        assertThat(visits.since(LocalDate.now(ZoneOffset.UTC)))
+                .anyMatch(r -> r.step() == FunnelStep.BOT_START && r.source() == VisitSource.SITE && r.count() >= 1);
+    }
+
+    @Test
     void aRussianTelegramIsGreetedInRussianAndToldPulseDoesNotPredict() {
         message(RUSSIAN, "/start", "ru");
         assertThat(awaitSent(body -> body.contains("\"chat_id\":88") && body.contains("Сигналы уже идут")

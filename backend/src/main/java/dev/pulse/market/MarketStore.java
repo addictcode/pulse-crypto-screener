@@ -8,6 +8,7 @@ import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -158,6 +159,12 @@ public class MarketStore implements MarketSink {
 
     public List<String> symbols() {
         return states.keySet().stream().sorted().toList();
+    }
+
+    /** One pair; empty when it is not listed or has not traded yet. */
+    public Optional<SymbolMetrics> metrics(String symbol, long now) {
+        SymbolState state = states.get(symbol);
+        return state == null || state.price() <= 0 ? Optional.empty() : Optional.of(state.toMetrics(now));
     }
 
     public List<SymbolMetrics> snapshot(long now) {

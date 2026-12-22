@@ -47,13 +47,17 @@ class BotCommandsIT {
 
     @Autowired
     private AlertService alerts;
+    @Autowired
+    private dev.pulse.premium.PremiumService premium;
+    @Autowired
+    private dev.pulse.explain.ExplainService explain;
     private BotCommands commands;
     private long userId;
 
     @BeforeEach
     void setUp() {
         market.onInstruments(List.of(new Instrument("WIFUSDT", "WIF", "USDT"), new Instrument("SOLUSDT", "SOL", "USDT")));
-        commands = new BotCommands(accounts, history, market, books, density, alerts);
+        commands = new BotCommands(accounts, history, market, books, density, alerts, premium, explain);
         userId = accounts.telegramUser(ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE)).getId();
     }
 
@@ -114,12 +118,41 @@ class BotCommandsIT {
     }
 
     @Test
+    void aCommaIsReadTheWayItWasMeant() {
+        assertThat(BotCommands.number("85,000", false)).isEqualTo(85_000);
+        assertThat(BotCommands.number("1,234,567.5", false)).isEqualTo(1_234_567.5);
+        assertThat(BotCommands.number("$0.45", false)).isEqualTo(0.45);
+        // it used to become 45
+        assertThat(BotCommands.number("0,45", true)).isEqualTo(0.45);
+        assertThat(BotCommands.number("0,123", true)).isEqualTo(0.123);
+        assertThat(BotCommands.number("85000,5", true)).isEqualTo(85_000.5);
+    }
+
+    @Test
+    void theWatchlistHasALimit() {
+        assertThat(accounts.watch(userId, "WIFUSDT", 1)).isEqualTo(AccountService.Watched.ADDED);
+        assertThat(accounts.watch(userId, "WIFUSDT", 1)).isEqualTo(AccountService.Watched.ALREADY);
+        assertThat(accounts.watch(userId, "SOLUSDT", 1)).isEqualTo(AccountService.Watched.FULL);
+        assertThat(accounts.watchlistOf(userId)).containsExactly("WIFUSDT");
+    }
+
+    @Test
+    void whyExplainsTheLatestEvent() {
+        assertThat(commands.handle(userId, "/why SOL", true)).contains("пока ничего резкого");
+        history.record(new Signal(null, SignalType.PUMP, "WIFUSDT", System.currentTimeMillis(), 1, 2.5, "WIF jumps 2.5% in five minutes", "d"));
+        assertThat(commands.handle(userId, "/why wif", true)).contains("WIF растёт на 2,5% за 5 минут", "Не финансовый совет").doesNotContain("ИИ");
+        assertThat(commands.handle(userId, "/why wif")).contains("WIF jumps 2.5% in five minutes");
+    }
+
+    @Test
     void priceAlertsAreSetListedAndRemoved() {
         market.onCandle("WIFUSDT", new Candle(System.currentTimeMillis(), 2, 2, 2, 2, 1, false));
 
         assertThat(commands.handle(userId, "/alert wif 2.5")).startsWith("Alert set: WIF above 2.5000.").contains("+25.00% away");
         assertThat(commands.handle(userId, "/alert wif 1.5")).startsWith("Alert set: WIF below 1.5000.");
         assertThat(commands.handle(userId, "/alert wif 2.5")).isEqualTo("There is already an alert at that price.");
+        assertThat(commands.handle(userId, "/alert wif 2.5", true)).isEqualTo("Алерт на этой цене уже есть.");
+        assertThat(commands.handle(userId, "/unalert 99999999999999999999")).doesNotContain("For input string");
         assertThat(commands.handle(userId, "/alert wif nope")).isEqualTo("\"nope\" is not a price.");
         assertThat(commands.handle(userId, "/alert sol 10")).contains("No live price for SOL");
         assertThat(commands.handle(userId, "/alerts")).contains("WIF", "above", "below", "2.5000", "1.5000");
