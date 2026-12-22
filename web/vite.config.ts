@@ -7,7 +7,7 @@ import { seoPages } from './seo';
 import { RU } from './src/locale-ru';
 import { SIMPLE } from './src/locale-simple';
 
-// The landing at /, the simple feed at /feed/ and a coin at /coin/BTC/, the terminal at /app/, the signal
+// The landing at /, the simple feed at /feed/, a coin at /coin/BTC/ and the questions at /ask/, the terminal at /app/, the signal
 // record, the game, the status, and what a search leads to: /top/ and /learn/. In development the browser talks to
 // Vite only; the API and the market stream are proxied to the Spring Boot backend.
 // PULSE_BACKEND points the dev server at another backend, e.g. the Docker stack on :8088,
@@ -40,6 +40,7 @@ export default defineConfig({
         status: resolve(import.meta.dirname, 'status/index.html'),
         feed: resolve(import.meta.dirname, 'feed/index.html'),
         coin: resolve(import.meta.dirname, 'coin/index.html'),
+        ask: resolve(import.meta.dirname, 'ask/index.html'),
         top: resolve(import.meta.dirname, 'top/index.html'),
         learn: resolve(import.meta.dirname, 'learn/index.html'),
         premium: resolve(import.meta.dirname, 'premium/index.html'),

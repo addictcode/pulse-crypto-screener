@@ -94,4 +94,14 @@
   <url>
     <loc>https://{{.Host}}/app/</loc>
   </url>
+  <url>
+    <loc>https://{{.Host}}/ask/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://{{.Host}}/ask/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://{{.Host}}/ru/ask/"/>
+  </url>
+  <url>
+    <loc>https://{{.Host}}/ru/ask/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://{{.Host}}/ask/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://{{.Host}}/ru/ask/"/>
+  </url>
 </urlset>

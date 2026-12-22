@@ -23,6 +23,7 @@ const BUDGET = {
   // the pages most people land on: no chart library, the coin draws its own candles
   'feed/index.html': { js: 14 * KB, css: 8 * KB },
   'coin/index.html': { js: 15 * KB, css: 8 * KB },
+  'ask/index.html': { js: 14 * KB, css: 9 * KB },
   'top/index.html': { js: 9 * KB, css: 7 * KB },
   'status/index.html': { js: 7 * KB, css: 12 * KB },
 };

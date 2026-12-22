@@ -22,6 +22,8 @@ export const ES: Record<string, string> = {
   "So Pulse does not tell you where the price goes. It shows where the market just woke up, while it is happening.": "Así que Pulse no te dice adónde va el precio. Muestra dónde acaba de despertar el mercado, mientras ocurre.",
   "The live record": "La estadística en vivo",
   "The study": "El estudio",
+  "Ask Pulse": "Preguntar",
+  "Ask about any coin": "Pregunta por cualquier moneda",
   "See it live": "Verlo en vivo",
   "Pairs live": "Pares activos",
   "Liquidated 5m": "Liquidado 5m",

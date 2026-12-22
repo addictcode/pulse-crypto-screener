@@ -10,7 +10,7 @@ import type { Plugin, ViteDevServer } from 'vite';
 import { learnHead, learnPages } from './learn';
 
 /** Pages with a Russian twin, by their path in the build. */
-export const LOCALIZED = ['index.html', 'record/index.html', 'play/index.html', 'feed/index.html', 'premium/index.html', 'coin/index.html', 'top/index.html', 'learn/index.html'];
+export const LOCALIZED = ['index.html', 'record/index.html', 'play/index.html', 'feed/index.html', 'ask/index.html', 'premium/index.html', 'coin/index.html', 'top/index.html', 'learn/index.html'];
 
 /**
  * Pages whose words come from the server at the moment they are asked for: /coin/BTC/ is
@@ -215,8 +215,8 @@ export function seoPages(dict: Record<string, string>, standalone: boolean): Plu
           await writeFile(join(dir, path), html);
         };
         const russian = preloadRussian(russianTwin(english, file, dict, standalone), bundle);
-        // the demo has no server behind it: no lists, no articles, nothing on sale
-        if (standalone && file !== 'coin/index.html' && (ROOTED.includes(file) || HIDDEN.includes(file))) {
+        // the demo has no server behind it: no lists, no articles, no answers, nothing on sale
+        if (standalone && file !== 'coin/index.html' && (ROOTED.includes(file) || HIDDEN.includes(file) || file === 'ask/index.html')) {
           await rm(join(dir, file), { force: true });
           continue;
         }

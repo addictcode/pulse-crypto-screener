@@ -1,4 +1,5 @@
 import { boot } from './simple';
+import { mountAskForm } from './ask-form';
 import { coinHref } from './coin-href';
 import { startSummary, STANDALONE } from './api';
 import { eventRows, refreshTimes, rowHtml, type EventRow } from './event-rows';
@@ -11,6 +12,7 @@ import { mountStaleBanner } from './stale';
 import { load, save } from './storage';
 
 await boot('feed');
+mountAskForm();
 
 type Filter = 'all' | 'sharp' | 'mine';
 

@@ -1,5 +1,5 @@
 import { connect, type Market } from './market';
-import type { CandleDto, CoinAnswer, Explanation, PremiumOffer, SiteLinks, Liquidation, OutcomeStats, Positioning, SetupBoard, Signal, SignalAudit, SymbolMetrics, TapeItem, TelegramLinks, VenueGap, Wall } from './types';
+import type { Answer, CandleDto, CoinAnswer, Explanation, PremiumOffer, SiteLinks, Liquidation, OutcomeStats, Positioning, SetupBoard, Signal, SignalAudit, SymbolMetrics, TapeItem, TelegramLinks, VenueGap, Wall } from './types';
 
 /**
  * Built as the standalone demo: no Pulse server, the page talks to the exchanges itself. Set at
@@ -65,6 +65,13 @@ export const telegramLinks = (): Promise<TelegramLinks> => siteLinks();
 export const coin = (symbol: string): Promise<CoinAnswer> => getJson(`/api/coin?symbol=${encodeURIComponent(symbol)}`);
 
 export const explain = (signalId: number): Promise<Explanation> => getJson(`/api/signals/${signalId}/explain`);
+
+/** A question in plain words. A POST keeps what people ask out of addresses and logs. */
+export async function ask(q: string, symbol: string | null, lang: string, ai: boolean): Promise<Answer> {
+  const response = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q, symbol, lang, ai }) });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return (await response.json()) as Answer;
+}
 
 export const premiumOffer = (): Promise<PremiumOffer> => getJson('/api/premium');
 

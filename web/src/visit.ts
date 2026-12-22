@@ -1,9 +1,9 @@
 import { STANDALONE } from './api';
 
 /** The steps of the funnel a page may report; the server keeps the same list. */
-export type FunnelPage = 'landing' | 'app' | 'feed' | 'coin' | 'top' | 'learn' | 'record' | 'clip' | 'bot-click' | 'channel-click' | 'play' | 'play-done';
+export type FunnelPage = 'landing' | 'app' | 'feed' | 'coin' | 'ask' | 'top' | 'learn' | 'record' | 'clip' | 'bot-click' | 'channel-click' | 'play' | 'play-done';
 
-const PAGE_VIEWS = new Set<FunnelPage>(['landing', 'app', 'feed', 'coin', 'top', 'learn', 'record', 'clip', 'play']);
+const PAGE_VIEWS = new Set<FunnelPage>(['landing', 'app', 'feed', 'coin', 'ask', 'top', 'learn', 'record', 'clip', 'play']);
 
 const SOURCE_KEY = 'pulse.source';
 

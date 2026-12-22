@@ -71,7 +71,7 @@ describe('Russian locale', () => {
     ...htmlKeys(join(src, '../record/index.html')),
     ...htmlKeys(join(src, '../play/index.html')),
     ...htmlKeys(join(src, '../status/index.html')),
-    ...['feed', 'coin', 'top', 'learn', 'premium'].flatMap((page) => htmlKeys(join(src, `../${page}/index.html`))),
+    ...['feed', 'coin', 'ask', 'top', 'learn', 'premium'].flatMap((page) => htmlKeys(join(src, `../${page}/index.html`))),
     ...dynamicKeys(),
   ];
 

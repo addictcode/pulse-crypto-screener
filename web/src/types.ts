@@ -192,6 +192,8 @@ export interface SiteLinks extends TelegramLinks {
   /** An exchange's referral link, shown as advertising; an empty name means none. */
   partner?: { name: string; url: string };
   premium?: boolean;
+  /** Whether questions go to the model. */
+  ai?: boolean;
 }
 
 /** GET /api/coin: one coin for its page (dev.pulse.api.CoinController). */
@@ -215,4 +217,24 @@ export interface PremiumOffer {
   days: number;
   perksEn: string[];
   perksRu: string[];
+}
+
+/** POST /api/ask (dev.pulse.ask.Answer), in the language of the page. */
+export interface Answer {
+  symbol: string | null;
+  topic: string;
+  title: string;
+  text: string[];
+  ai: boolean;
+  /** Asking again with `ai` may give the model's words. */
+  canAi: boolean;
+  /** Answers of the model left today; null when it is off. */
+  left: number | null;
+  figures: Array<{ label: string; value: string; tone: '' | 'up' | 'down'; note: string }>;
+  event: Signal | null;
+  odds: { kind: SignalType; events: number; same: number } | null;
+  past: Signal[];
+  coins: Array<{ symbol: string; price: string; change: string; tone: '' | 'up' | 'down' }>;
+  alert: { symbol: string; level: number; start: string | null } | null;
+  next: string[];
 }

@@ -22,6 +22,8 @@ export const TR: Record<string, string> = {
   "So Pulse does not tell you where the price goes. It shows where the market just woke up, while it is happening.": "Yani Pulse fiyatın nereye gideceğini söylemez. Piyasanın az önce nerede uyandığını, olurken gösterir.",
   "The live record": "Canlı istatistik",
   "The study": "Araştırma",
+  "Ask Pulse": "Sor",
+  "Ask about any coin": "Herhangi bir coini sor",
   "See it live": "Canlı izle",
   "Pairs live": "Aktif çiftler",
   "Liquidated 5m": "Likidasyon 5dk",
