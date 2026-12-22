@@ -57,7 +57,7 @@ class ExplainServiceIT {
             return answer.get();
         };
         return new ExplainService(history, store, writer,
-                new AiProperties(true, "test-model", limit, Duration.ofHours(24), Duration.ofSeconds(5)), Clock.fixed(Instant.now(), ZoneOffset.UTC));
+                new AiProperties(true, "test-model", limit, 10, Duration.ofHours(24), Duration.ofSeconds(5)), Clock.fixed(Instant.now(), ZoneOffset.UTC));
     }
 
     private Signal event(Duration ago) {

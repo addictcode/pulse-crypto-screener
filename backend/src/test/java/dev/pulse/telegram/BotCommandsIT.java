@@ -51,13 +51,15 @@ class BotCommandsIT {
     private dev.pulse.premium.PremiumService premium;
     @Autowired
     private dev.pulse.explain.ExplainService explain;
+    @Autowired
+    private dev.pulse.ask.AskService ask;
     private BotCommands commands;
     private long userId;
 
     @BeforeEach
     void setUp() {
         market.onInstruments(List.of(new Instrument("WIFUSDT", "WIF", "USDT"), new Instrument("SOLUSDT", "SOL", "USDT")));
-        commands = new BotCommands(accounts, history, market, books, density, alerts, premium, explain);
+        commands = new BotCommands(accounts, history, market, books, density, alerts, premium, explain, ask);
         userId = accounts.telegramUser(ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE)).getId();
     }
 
@@ -169,10 +171,36 @@ class BotCommandsIT {
         assertThat(commands.handle(userId, "/help")).contains("does not predict");
         assertThat(commands.handle(userId, "/help", true)).contains("/threshold", "не предсказывает", "не финансовый совет");
         assertThat(commands.handle(userId, "/mute@PulseBot off")).isEqualTo("Unmuted. Signals are back on.");
-        assertThat(commands.handle(userId, "hello")).startsWith("Unknown command");
+        assertThat(commands.handle(userId, "/hello")).startsWith("Unknown command");
+        assertThat(commands.handle(userId, "hello")).contains("I answer about coins and the market");
     }
 
     private DeliverySettings settings() {
         return accounts.settings(userId);
+    }
+
+    @Test
+    void aPlainMessageIsAQuestionAndWhyNeedsNoTickerAfterIt() {
+        market.onCandle("SOLUSDT", new Candle(System.currentTimeMillis() / 60_000 * 60_000, 200, 200, 200, 200, 1, true));
+        assertThat(commands.handle(userId, "что с SOL?", true)).contains("SOL").contains("Не финансовый совет").doesNotContain("—");
+        assertThat(commands.handle(userId, "а почему?", true)).contains("SOL").contains("причину не называет");
+        assertThat(commands.handle(userId, "/ask will SOL go up?", false)).contains("Nobody knows").contains("44 of 100");
+        assertThat(commands.handle(userId, "/nonsense", false)).contains("Unknown command");
+    }
+
+    @Test
+    void anAlertCanBeAskedForInWords() {
+        market.onCandle("SOLUSDT", new Candle(System.currentTimeMillis() / 60_000 * 60_000, 200, 200, 200, 200, 1, true));
+        assertThat(commands.handle(userId, "напиши, если SOL упадёт на 5%", true)).contains("Алерт поставлен").contains("190");
+        assertThat(commands.handle(userId, "tell me when sol is above 250", false)).contains("Alert set").contains("250");
+        assertThat(alerts.waitingFor(userId)).extracting(dev.pulse.alert.PriceAlert::level).containsExactlyInAnyOrder(190.0, 250.0);
+        assertThat(commands.handle(userId, "сообщи про SOL", true)).contains("При какой цене SOL написать?");
+    }
+
+    @Test
+    void questionsWaitApartFromTheQueue() {
+        assertThat(BotCommands.slow("что с SOL?")).isTrue();
+        assertThat(BotCommands.slow("/why SOL")).isTrue();
+        assertThat(BotCommands.slow("/alerts")).isFalse();
     }
 }

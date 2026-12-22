@@ -13,6 +13,8 @@ public enum FunnelStep {
     /** The simple feed and a coin's page: the way in for most people. */
     FEED("feed", "feed", true),
     COIN("coin", "coin", true),
+    /** The page that answers questions; what is asked is never counted or kept. */
+    ASK("ask", "ask", true),
     /** Pages found through a search: the live lists and the articles. */
     TOP("top", "top", true),
     LEARN("learn", "read", true),

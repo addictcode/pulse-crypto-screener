@@ -58,6 +58,8 @@ public class PremiumService {
         lines.add(ru ? "До " + paid.alerts() + " ценовых алертов вместо " + free.alerts()
                 : "Up to " + paid.alerts() + " price alerts instead of " + free.alerts());
         if (ai) {
+            lines.add(ru ? "До " + paid.questions() + " ответов ИИ на вопросы в день вместо " + free.questions()
+                    : "Up to " + paid.questions() + " AI answers to questions a day instead of " + free.questions());
             lines.add(ru ? "Объяснения событий от ИИ в команде /why" : "Events explained by AI in /why");
         }
         lines.addAll(ru ? properties.perksRu() : properties.perks());
