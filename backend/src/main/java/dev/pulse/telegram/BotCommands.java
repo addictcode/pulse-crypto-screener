@@ -232,7 +232,7 @@ final class BotCommands {
         for (OutcomeStats s : stats) {
             text.append(String.format(Locale.US, "%-19s %4d", s.label(), s.measured()));
             for (OutcomeStats.Cell cell : s.horizons()) {
-                text.append(String.format(Locale.US, " %7s", cell.avg() == null ? "–" : Text.pct(cell.avg(), 2)));
+                text.append(String.format(Locale.US, " %7s", cell.avg() == null ? "–" : Text.pct(cell.avg(), 2, ru)));
             }
             text.append('\n');
         }

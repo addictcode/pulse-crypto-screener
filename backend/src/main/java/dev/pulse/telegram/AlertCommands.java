@@ -33,7 +33,7 @@ final class AlertCommands {
         PriceAlert created = alerts.create(userId, symbol, BotCommands.number(levelArg, ru), price, max);
         double away = (created.level() / price - 1) * 100;
         return w(ru, "Alert set: " + describe(created) + ".\nNow " + Text.price(price) + ", " + Text.pct(away, 2) + " away.",
-                "Алерт поставлен: " + describe(created, true) + ".\nСейчас " + Text.price(price) + ", до уровня " + Text.pct(away, 2) + ".");
+                "Алерт поставлен: " + describe(created, true) + ".\nСейчас " + Text.price(price) + ", до уровня " + Text.pct(away, 2, true) + ".");
     }
 
     /** Sets an alert asked for in plain words; the price may not be known yet. */
@@ -50,7 +50,7 @@ final class AlertCommands {
         StringBuilder text = new StringBuilder(w(ru, "<b>Price alerts</b>\n<pre>", "<b>Ценовые алерты</b>\n<pre>"));
         for (PriceAlert a : waiting) {
             Double price = market.price(a.symbol());
-            String away = price == null ? "" : Text.pct((a.level() / price - 1) * 100, 2);
+            String away = price == null ? "" : Text.pct((a.level() / price - 1) * 100, 2, ru);
             text.append(String.format(Locale.US, "%-4d %-9s %-5s %12s %8s%n",
                     a.id(), Text.base(a.symbol()), a.above() ? w(ru, "above", "выше") : w(ru, "below", "ниже"), Text.price(a.level()), away));
         }

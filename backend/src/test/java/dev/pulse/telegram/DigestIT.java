@@ -131,8 +131,8 @@ class DigestIT {
         assertThat(bot.postDigestIfDue(nine.plusMinutes(30))).as("once a day").isFalse();
 
         assertThat(awaitSent(body -> body.contains("\"chat_id\":\"@pulse_digest\"") && body.contains("Pulse за сутки")
-                && body.contains("DGST +17.3% за 5 мин") && body.contains("через час −4.2%")
-                && body.contains("шорты $2.5M") && body.contains("Не финансовый совет"))).isTrue();
+                && body.contains("DGST +17,3% за 5 мин") && body.contains("через час −4,2%")
+                && body.contains("шорты $2,5 млн") && body.contains("Не финансовый совет"))).isTrue();
     }
 
     @Test

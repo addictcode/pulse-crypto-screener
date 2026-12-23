@@ -108,7 +108,7 @@ class PageControllerTest {
         market.onLiquidation(new Liquidation("WIFUSDT", PositionSide.LONG, 1, 1_000, now.get()));
         market.onLiquidation(new Liquidation("BTCUSDT", PositionSide.SHORT, 80_000, 2, now.get()));
         String page = pages.top("liquidations", "body", "ru", HOST).getBody();
-        assertThat(page).contains("$160.0K", "на падение", "на рост");
+        assertThat(page).contains("$160 тыс.", "на падение", "на рост");
         assertThat(page.indexOf("/coin/BTC/")).isLessThan(page.indexOf("/coin/WIF/"));
     }
 

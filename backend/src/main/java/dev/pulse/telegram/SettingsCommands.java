@@ -36,7 +36,7 @@ final class SettingsCommands {
             double threshold = settings.thresholdFor(type);
             String sign = type.higherIsStronger() ? "≥" : "≤";
             text.append(String.format(Locale.US, "%-4s %-8s %s %s%s%n",
-                    on ? w(ru, "on", "вкл") : w(ru, "off", "выкл"), type.key(), sign, formatThreshold(type, threshold),
+                    on ? w(ru, "on", "вкл") : w(ru, "off", "выкл"), type.key(), sign, formatThreshold(type, threshold, ru),
                     threshold == type.floor() ? "" : w(ru, " (custom)", " (свой)")));
         }
         text.append(w(ru, "</pre>Types: ", "</pre>Типы: "));
@@ -68,8 +68,8 @@ final class SettingsCommands {
         String label = ru ? Presets.labelRu(type) : type.label();
         if (valueArg.equalsIgnoreCase("default")) {
             accounts.setThreshold(userId, type, null);
-            return w(ru, label + " back to the default " + formatThreshold(type, type.floor()) + ".",
-                    label + ": снова порог по умолчанию, " + formatThreshold(type, type.floor()) + ".");
+            return w(ru, label + " back to the default " + formatThreshold(type, type.floor(), ru) + ".",
+                    label + ": снова порог по умолчанию, " + formatThreshold(type, type.floor(), ru) + ".");
         }
         double value;
         try {
@@ -79,11 +79,11 @@ final class SettingsCommands {
         }
         if (!type.isAllowedThreshold(value)) {
             String limit = type.higherIsStronger() ? w(ru, "lower than", "ниже") : w(ru, "higher than", "выше");
-            throw new IllegalArgumentException(w(ru, label + " cannot go " + limit + " " + formatThreshold(type, type.floor()) + ": the detector does not look below that.",
-                    label + ": порог не может быть " + limit + " " + formatThreshold(type, type.floor()) + " — детектор ниже не смотрит."));
+            throw new IllegalArgumentException(w(ru, label + " cannot go " + limit + " " + formatThreshold(type, type.floor(), ru) + ": the detector does not look below that.",
+                    label + ": порог не может быть " + limit + " " + formatThreshold(type, type.floor(), ru) + " — детектор ниже не смотрит."));
         }
         accounts.setThreshold(userId, type, value);
-        return w(ru, label + " threshold set to " + formatThreshold(type, value) + ".", label + ": порог " + formatThreshold(type, value) + ".");
+        return w(ru, label + " threshold set to " + formatThreshold(type, value, ru) + ".", label + ": порог " + formatThreshold(type, value, ru) + ".");
     }
 
     String mute(long userId, String arg, boolean ru) {
@@ -161,11 +161,11 @@ final class SettingsCommands {
                 "Нет такого типа «" + arg + "». Типы: " + keys + ".")));
     }
 
-    private static String formatThreshold(SignalType type, double value) {
+    private static String formatThreshold(SignalType type, double value, boolean ru) {
         return switch (type.unit()) {
-            case "$" -> Text.usd(value);
-            case "×" -> Text.num(value, 1) + "×";
-            default -> Text.num(value, value < 1 ? 2 : 1) + "%";
+            case "$" -> Text.usd(value, ru);
+            case "×" -> Text.num(value, 1, ru) + "×";
+            default -> Text.num(value, value < 1 ? 2 : 1, ru) + "%";
         };
     }
 }
