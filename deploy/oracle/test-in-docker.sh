@@ -3,6 +3,8 @@
 # be safe to repeat), and checks what it left behind. Docker, swap and systemd are not available
 # in a container, so the stack is not started (PULSE_START=0); everything else is real: packages,
 # Oracle's iptables rules, the user, SSH settings, automatic updates, .env.
+# Then the same for an ordinary VPS through deploy/server-setup.sh: only root has a key, there are
+# no firewall rules, and cloud-init has allowed passwords.
 #   deploy/oracle/test-in-docker.sh
 set -euo pipefail
 
@@ -64,7 +66,8 @@ RULES
   grep -q AAAATESTKEY /home/pulse/.ssh/authorized_keys || fail "the console key does not reach pulse"
   [ "$(wc -l < /home/pulse/.ssh/authorized_keys)" = 1 ] || fail "keys doubled on the second run"
   [ "$(stat -c %a /home/pulse/.ssh/authorized_keys)" = 600 ] || fail "authorized_keys mode"
-  grep -q "^PasswordAuthentication no" /etc/ssh/sshd_config.d/60-pulse.conf || fail "password login"
+  grep -q "^PasswordAuthentication no" /etc/ssh/sshd_config.d/10-pulse.conf || fail "password login"
+  grep -q "^PermitRootLogin no" /etc/ssh/sshd_config.d/10-pulse.conf || fail "root login"
   grep -q "Unattended-Upgrade \"1\"" /etc/apt/apt.conf.d/20auto-upgrades || fail "automatic updates"
   dpkg -s unattended-upgrades docker.io docker-compose-v2 iptables-persistent >/dev/null || fail "packages"
   [ -d /opt/pulse/.git ] || fail "no clone"
@@ -77,5 +80,39 @@ RULES
   [ -x /opt/pulse/deploy/backup.sh ] || fail "backup.sh not executable in the clone"
   [ "$(grep -c heartbeat.sh /etc/cron.d/pulse-heartbeat)" = 1 ] || fail "heartbeat not exactly once"
   [ -x /opt/pulse/deploy/heartbeat.sh ] || fail "heartbeat.sh not executable in the clone"
-  echo "all checks passed"
+  grep -q "heartbeat.sh fail" /etc/cron.d/pulse-backup || fail "a failed backup raises no alarm"
+  echo "Oracle: all checks passed"
+'
+
+docker run --rm --privileged -v "$root:/src:ro" ubuntu:24.04 bash -euo pipefail -c '
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -q >/dev/null
+  apt-get install -y -q iptables openssh-server git >/dev/null
+  if id ubuntu >/dev/null 2>&1; then userdel -r ubuntu 2>/dev/null; fi
+  install -d -m 700 /root/.ssh
+  echo "ssh-ed25519 AAAAROOTKEY owner@laptop" > /root/.ssh/authorized_keys
+  echo "PasswordAuthentication yes" > /etc/ssh/sshd_config.d/50-cloud-init.conf
+  git config --global --add safe.directory "*"
+  git clone -q /src /opt/pulse
+
+  for run in 1 2; do
+    echo "== server-setup.sh, run $run"
+    bash -s < /src/deploy/server-setup.sh > /tmp/setup-$run.log 2>&1 || { cat /tmp/setup-$run.log; exit 1; }
+    grep -q "^Server ready" /tmp/setup-$run.log || { cat /tmp/setup-$run.log; exit 1; }
+  done
+
+  fail() { echo "FAIL: $*"; exit 1; }
+  [ "$(grep -c AAAAROOTKEY /home/pulse/.ssh/authorized_keys)" = 1 ] || fail "the key of root does not reach pulse: nobody can log in"
+  mkdir -p /run/sshd
+  sshd -T > /tmp/sshd
+  grep -q "^passwordauthentication no" /tmp/sshd || fail "passwords are still accepted"
+  grep -q "^permitrootlogin without-password" /tmp/sshd || fail "root cannot log in with the key"
+  for port in 22 80 443; do
+    iptables -S INPUT | awk "/--dport $port -j ACCEPT/ { a = NR } /-j REJECT/ { r = NR } END { exit !(a && a < r) }" || fail "$port is not open before the reject"
+  done
+  iptables-restore --test < /etc/iptables/rules.v4 || fail "rules.v4 does not load"
+  for job in backup restore-check heartbeat; do
+    [ -s /etc/cron.d/pulse-$job ] || fail "no cron job: $job"
+  done
+  echo "VPS: all checks passed"
 '

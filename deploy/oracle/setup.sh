@@ -7,6 +7,7 @@
 #   PULSE_DOMAIN   the site's domain, e.g. mypulse.duckdns.org; empty: set up, but do not start
 #   DUCKDNS_TOKEN  for a *.duckdns.org domain: keeps it pointed at this server
 #   REPO, BRANCH   where Pulse comes from
+#   LOGIN_USER     whose SSH key lets you in (default ubuntu; without one, root's key is taken)
 #   PULSE_START    0 to set up without starting the stack (tests)
 set -euo pipefail
 
@@ -71,8 +72,9 @@ open_port() { # proto port
     fi
   fi
 }
-if [ ! -f "$RULES" ]; then
-  # not an Oracle image: start from the same idea, ssh in, everything else out
+if ! grep -q '^-A INPUT -j \(REJECT\|DROP\)' "$RULES" 2>/dev/null; then
+  # not an Oracle image: start from the same idea, ssh in, everything else out. The file may be
+  # there all the same: iptables-persistent saves the open rules it finds when it is installed.
   install -d /etc/iptables
   cat > "$RULES" <<'CONF'
 *filter
@@ -86,7 +88,12 @@ if [ ! -f "$RULES" ]; then
 -A INPUT -j REJECT --reject-with icmp-host-prohibited
 COMMIT
 CONF
-  iptables-restore < "$RULES"
+  # the live rules one by one: loading the whole file would wipe the chains Docker has made
+  iptables -F INPUT
+  grep '^-A INPUT ' "$RULES" | while read -r rule; do
+    # shellcheck disable=SC2086
+    iptables $rule
+  done
 fi
 open_port tcp 80
 open_port tcp 443
@@ -113,20 +120,34 @@ id pulse >/dev/null 2>&1 || useradd --create-home --shell /bin/bash pulse
 usermod -aG docker pulse
 install -d -m 700 -o pulse -g pulse /home/pulse/.ssh
 touch /home/pulse/.ssh/authorized_keys
-if [ -f "/home/$LOGIN_USER/.ssh/authorized_keys" ]; then
-  # the key given in the Oracle console works for pulse too; keys added later are kept
-  sort -u "/home/$LOGIN_USER/.ssh/authorized_keys" /home/pulse/.ssh/authorized_keys -o /home/pulse/.ssh/authorized_keys
+# the key given in the Oracle console works for pulse too; keys added later are kept. On another
+# VPS there is no such user and the key is root's
+root_login=no
+login_keys=/home/$LOGIN_USER/.ssh/authorized_keys
+if [ ! -s "$login_keys" ]; then
+  login_keys=/root/.ssh/authorized_keys
+  root_login=prohibit-password
+fi
+if [ -s "$login_keys" ]; then
+  sort -u "$login_keys" /home/pulse/.ssh/authorized_keys -o /home/pulse/.ssh/authorized_keys
 fi
 chown pulse:pulse /home/pulse/.ssh/authorized_keys
 chmod 600 /home/pulse/.ssh/authorized_keys
 
 log "SSH: keys only"
-install -d /etc/ssh/sshd_config.d
-cat > /etc/ssh/sshd_config.d/60-pulse.conf <<'CONF'
+if [ -s /home/pulse/.ssh/authorized_keys ]; then
+  install -d /etc/ssh/sshd_config.d
+  # sshd takes the first value it meets, and cloud-init's 50-cloud-init.conf may allow passwords
+  rm -f /etc/ssh/sshd_config.d/60-pulse.conf
+  cat > /etc/ssh/sshd_config.d/10-pulse.conf <<CONF
 PasswordAuthentication no
 KbdInteractiveAuthentication no
-PermitRootLogin no
+PermitRootLogin $root_login
 CONF
+else
+  # closing passwords now would lock everybody out
+  echo "WARNING: no SSH key found, password login is left as it is. Add a key to /home/pulse/.ssh/authorized_keys and run this again" >&2
+fi
 if command -v systemctl >/dev/null && [ -d /run/systemd/system ]; then
   systemctl enable --now docker
   systemctl enable --now fail2ban
@@ -169,10 +190,10 @@ fi
 
 log "Cron: nightly database dump (two weeks in /home/pulse/backups), uptime heartbeat"
 # 03:40 UTC, before the 04:30 reboot window of the security updates; deploys also dump first
-echo '40 3 * * * pulse cd /opt/pulse && deploy/backup.sh nightly >> /home/pulse/backup.log 2>&1' > /etc/cron.d/pulse-backup
+echo '40 3 * * * pulse cd /opt/pulse && deploy/backup.sh nightly >> /home/pulse/backup.log 2>&1 || deploy/heartbeat.sh fail "the nightly database dump failed"' > /etc/cron.d/pulse-backup
 chmod 644 /etc/cron.d/pulse-backup
 # once a week the newest dump is restored aside and its rows compared: a backup nobody restored is not one
-echo '20 4 * * 0 pulse cd /opt/pulse && deploy/restore-check.sh >> /home/pulse/restore-check.log 2>&1' > /etc/cron.d/pulse-restore-check
+echo '20 4 * * 0 pulse cd /opt/pulse && deploy/restore-check.sh >> /home/pulse/restore-check.log 2>&1 || deploy/heartbeat.sh fail "the weekly restore check failed"' > /etc/cron.d/pulse-restore-check
 chmod 644 /etc/cron.d/pulse-restore-check
 # the uptime alarm: pings PULSE_HEARTBEAT_URL from .env while the site answers (empty: does nothing)
 echo '* * * * * pulse /opt/pulse/deploy/heartbeat.sh > /dev/null 2>&1' > /etc/cron.d/pulse-heartbeat
@@ -182,7 +203,7 @@ domain=$(sed -n 's/^PULSE_DOMAIN=//p' "$ENV_FILE")
 if [ "$PULSE_START" != 1 ]; then
   log "Set up; not started (PULSE_START=$PULSE_START)"
 elif [ -z "$domain" ] || [ "$domain" = pulse-example.duckdns.org ]; then
-  log "Set up. Put your domain into PULSE_DOMAIN in $ENV_FILE, then: sudo -u pulse docker compose -f $APP_DIR/compose.prod.yaml up -d --build"
+  log "Set up. Put your domain into PULSE_DOMAIN in $ENV_FILE, then: sudo -u pulse $APP_DIR/deploy/update.sh"
 else
   log "Starting Pulse for $domain (ready images: a minute or two; a build here: 5-10 minutes)"
   sudo -u pulse -H bash -c "cd '$APP_DIR' && deploy/update.sh"
