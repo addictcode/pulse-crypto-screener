@@ -9,6 +9,7 @@ import './status.css';
 import { extend, localize, mountLangSwitch, t } from './i18n';
 import { STATUS } from './locale-status';
 import { duration } from './ago';
+import { comma } from './plain-number';
 import { STALE_MS } from './stale-ms';
 import { buckets, type Minute } from './status-math';
 
@@ -64,7 +65,7 @@ function render(s: Status) {
   const since = Math.max(s.since, s.now - DAY);
   const text = recorded
     ? t('Live {share} of the recorded minutes since {since} (UTC).', {
-        share: `${((fresh / recorded) * 100).toFixed(1)}%`,
+        share: comma(`${((fresh / recorded) * 100).toFixed(1)}%`),
         since: new Date(since).toISOString().slice(0, 16).replace('T', ' '),
       })
     : t('No minutes recorded yet: the server started less than a minute ago.');
@@ -88,6 +89,7 @@ async function poll() {
   }
 }
 
+$('st-word').textContent = t('loading');
 void poll();
 setInterval(() => {
   if (!document.hidden) void poll();

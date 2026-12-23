@@ -28,6 +28,7 @@
 .si-btn[aria-pressed="true"] { background: var(--rule); color: #fff; }
 
 /* the feed */
+.feed .ev-list { margin-top: 8px; }
 .fd-head { margin-bottom: 24px; }
 .fd-more { width: 100%; min-height: 44px; margin-top: 12px; border-radius: 8px; background: var(--bg-2); color: #fff; font-size: 15px; font-weight: 600; }
 .fd-more:hover { background: var(--rule); }
@@ -63,8 +64,9 @@
 .co-under .si-pills button[aria-pressed="true"] { background: var(--rule); color: #fff; }
 .co-explain { min-height: 72px; max-width: 64ch; }
 .co-hour { margin-top: 10px; color: var(--ink-2); max-width: 64ch; }
-.co-follow { position: sticky; z-index: 2; bottom: 0; margin-top: 20px; padding: 12px 0; background: var(--bg-0); }
-.co-follow p { margin-top: 8px; color: var(--ink-3); font-size: 14px; text-align: center; }
+/* only the button stays in reach; with its note it covered the questions above it */
+.co-follow { position: sticky; z-index: 2; bottom: 0; margin-top: 8px; padding: 16px 0 max(12px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg-0) 16px); }
+.co-follow-note { min-height: 21px; color: var(--ink-3); font-size: 14px; text-align: center; }
 .co-links { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-top: 8px; }
 .co-links a { display: inline-flex; align-items: center; min-height: 44px; }
 .co-ad { display: inline-flex; align-items: center; gap: 8px; }
@@ -125,15 +127,18 @@
   .co-events li { grid-template-columns: 1fr auto; }
   .co-events li span:not([class]) { grid-column: 1 / -1; grid-row: 2; }
 }
-@media (max-width: 340px) {
+@media (max-width: 370px) {
   .si-pro { padding: 0 10px; }
   .si-nav .lang button { min-width: 32px; }
+  .si-pills { gap: 6px; }
+  .si-pills button { padding: 0 8px; font-size: 13.5px; }
 }
 
 @media (max-width: 560px) {
   /* one row that slides, not a column that pushes the table off the screen */
-  .si-lists { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--si-edge, 16px)); padding-inline: var(--si-edge, 16px); }
+  .si-lists { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, transparent, #000 16px calc(100% - 16px), transparent); margin-inline: calc(-1 * var(--si-edge, 16px)); padding-inline: var(--si-edge, 16px); }
   .si-lists a { flex: none; }
+  .si-totals { gap: 12px 20px; }
   .si-table { font-size: 14px; }
   .si-table th + th, .si-table td + td { padding-left: 7px; }
 }

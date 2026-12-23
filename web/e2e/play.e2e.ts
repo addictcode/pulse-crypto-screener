@@ -72,6 +72,7 @@ test.describe('on a phone', () => {
     await fakeBackend(page);
     await page.goto('/play/');
     await page.getByRole('button', { name: 'Play ten rounds' }).click();
+    await expect(page.locator('.pl-chart')).toBeVisible();
     const chart = (await page.locator('.pl-chart').boundingBox())!;
     const higher = (await page.getByRole('button', { name: 'Higher' }).boundingBox())!;
     expect(higher.y).toBeGreaterThan(chart.y + chart.height);

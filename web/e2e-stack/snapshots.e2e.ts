@@ -43,7 +43,9 @@ const SHOTS: Shot[] = [
     name: 'status',
     path: () => '/status/',
     langs: PUBLIC,
-    hide: ['#st-feed', '#st-age', '#st-books', '#st-signal', '#st-strip', '#st-share'],
+    hide: ['#st-feed', '#st-age', '#st-books', '#st-strip', '#st-share'],
+    // the longest signal takes a second line, the shortest does not
+    drop: ['#st-signal'],
     // the first answer of the server is in: the word, the dot and the day
     ready: async (page) => {
       await expect(page.locator('#st-now')).toHaveClass(/live/);
@@ -57,8 +59,10 @@ const SHOTS: Shot[] = [
     hide: [
       '#chart', '#rows', '#tape', '#tape-meta', '#liqs', '#liq-l', '#liq-s', '#liq-lb', '#liq-sb', '#ladder', '#book-meta',
       '#ins-price', '#ins-chg', '#rng-lo', '#rng-mark', '#rng-hi', '#ins-fund', '#ins-fund-t', '#ins-oi', '#ins-oi15', '#ins-vol', '#ins-volx', '#ins-moves',
-      '.preset .count', '.statusbar', '#m-btc', '#m-btc-c', '#m-eth', '#m-eth-c', '#m-vol', '#breadth', '#feed-list',
+      '.statusbar', '#m-btc', '#m-btc-c', '#m-eth', '#m-eth-c', '#m-vol', '#breadth', '#feed-list',
     ],
+    // an empty filter has no count, so the chips after it would move
+    drop: ['.preset .count'],
   },
 ];
 

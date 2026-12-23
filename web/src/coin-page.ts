@@ -4,11 +4,12 @@ import { askHref, mountAskForm } from './ask-form';
 import { candleChart } from './candle-svg';
 import { eventRows, phraseHtml, refreshTimes, type EventRow } from './event-rows';
 import { signalWords, since } from './event-text';
-import { pct, px, tone } from './format';
+import { tone } from './format';
 import { meaning } from './glossary';
 import { lang, t } from './i18n';
 import { Market } from './market';
 import { myCoins, toggleMine } from './my-coins';
+import { percentText, priceText, speakNumbers } from './plain-number';
 import { mountStaleBanner } from './stale';
 import { hit } from './visit';
 
@@ -48,12 +49,10 @@ let drawn = 0;
 // ---------- the name and the price ----------
 
 const hero = $('co-hero');
-const comma = (text: string) => (lang === 'ru' ? text.replace('.', ',') : text);
 
 function showPrice(price: number, day: number | null) {
-  $('co-price').textContent = px(price);
-  const change = $('co-day');
-  change.innerHTML = `<span class="${tone(day, 0)}">${comma(pct(day))}</span>`;
+  $('co-price').textContent = priceText(price);
+  $('co-day').innerHTML = `<span class="${tone(day, 0)}">${percentText(day)}</span>`;
 }
 
 async function fillFromServer() {
@@ -61,6 +60,8 @@ async function fillFromServer() {
   const [top, body] = await Promise.all([serverPart(`coin/${encodeURIComponent(name)}`, 'hero'), serverPart(`coin/${encodeURIComponent(name)}`, 'body')]);
   hero.innerHTML = top;
   $('co-body').innerHTML = body;
+  speakNumbers(hero);
+  speakNumbers($('co-body'));
 }
 
 function ownHero() {
@@ -135,8 +136,8 @@ async function draw() {
       $('co-chart-note').textContent = t('There is no chart for this period yet.');
       return;
     }
-    box.innerHTML = `${chart.svg}<span class="co-hi">${px(chart.high)}</span><span class="co-lo">${px(chart.low)}</span>`;
-    box.setAttribute('aria-label', t('{coin} price: from {low} to {high} in the period', { coin: name, low: px(chart.low), high: px(chart.high) }));
+    box.innerHTML = `${chart.svg}<span class="co-hi">${priceText(chart.high)}</span><span class="co-lo">${priceText(chart.low)}</span>`;
+    box.setAttribute('aria-label', t('{coin} price: from {low} to {high} in the period', { coin: name, low: priceText(chart.low), high: priceText(chart.high) }));
     $('co-chart-note').textContent = chart.marked ? t('The light band is the moment of the event') : '';
   } catch {
     if (turn === drawn && !$('co-chart').firstChild) $('co-chart-note').textContent = t('The chart did not load. It will try again by itself.');
@@ -193,6 +194,8 @@ if (!name) {
   missing();
 } else {
   if (!hero.querySelector('h1')) ownHero();
+  speakNumbers(hero);
+  speakNumbers($('co-body'));
   // the page came in the other language, or without the server's part (the dev server)
   if (otherLanguage() || !$('co-body').firstElementChild) void fillFromServer().catch(() => undefined);
   showFollow();
@@ -247,6 +250,7 @@ if (!name) {
         })
         .catch((e: Error) => {
           if (e.message === 'HTTP 404') missing();
+          else if (told === undefined) $('co-event').textContent = t('Pulse is not answering. It will try again by itself.');
         }),
     );
   }

@@ -89,6 +89,7 @@ test('a price alert fires once when the price gets there', async ({ page }) => {
 
 test('a drawing is stored for the pair and survives a reload', async ({ page }) => {
   await openTerminal(page);
+  await page.locator('#tools-btn').click();
   const clear = page.locator('#tools [data-act="clear"]');
   await expect(clear).toBeDisabled();
 
@@ -112,6 +113,7 @@ test('a drawing is stored for the pair and survives a reload', async ({ page }) 
 
 test('a two-point drawing takes two clicks and can be deleted', async ({ page }) => {
   await openTerminal(page);
+  await page.locator('#tools-btn').click();
   await page.locator('#tools [data-tool="trend"]').click();
   await page.locator('#chart').click({ position: { x: 200, y: 150 } });
   await expect(page.locator('#tools [data-act="clear"]')).toBeDisabled();
@@ -234,6 +236,7 @@ test('Pulse Setups shows its plan tools and scans the market', async ({ page }) 
 
 test('a line can be drawn in one drag, undone and removed with a right click', async ({ page }) => {
   await openTerminal(page);
+  await page.locator('#tools-btn').click();
   const box = (await page.locator('#chart').boundingBox())!;
   const at = (fx: number, fy: number) => [box.x + box.width * fx, box.y + box.height * fy] as const;
   const stored = () => page.evaluate(() => (JSON.parse(localStorage.getItem('pulse.draw.BTCUSDT') ?? '[]') as unknown[]).length);
@@ -347,6 +350,8 @@ test.describe('the tab bar on a phone', () => {
 });
 
 test('a trend line lies exactly under the mouse and survives a change of timeframe', async ({ page }) => {
+  // open before the chart fits its candles: a later change of width would change the scale too
+  await page.addInitScript(() => localStorage.setItem('pulse.layout', '{"tools":true}'));
   await openTerminal(page);
   const chart = (await page.locator('#chart').boundingBox())!;
   // how much of a small square around a point of the chart is covered by a drawing
@@ -418,6 +423,7 @@ test('the chart takes the room when its borders are dragged or the side panes ar
 
 test('a key takes a drawing tool, and with the pin on it stays for the next figure', async ({ page }) => {
   await openTerminal(page);
+  await page.locator('#tools-btn').click();
   const chart = (await page.locator('#chart').boundingBox())!;
   const stored = () => page.evaluate(() => (JSON.parse(localStorage.getItem('pulse.draw.BTCUSDT') ?? '[]') as Array<{ type: string; points: Array<{ p: number }> }>));
 
@@ -463,4 +469,45 @@ test('V turns the chart into a vertical frame for recording, and Esc brings the 
   await expect(page).toHaveURL(/#screener:/);
   await expect(page.locator('.cliphead')).toBeHidden();
   await expect(page.locator('.top')).toBeVisible();
+});
+
+test('the drawing tools wait behind a button, and stay open once opened', async ({ page }) => {
+  await openTerminal(page);
+  const tools = page.locator('#tools');
+  const button = page.locator('#tools-btn');
+  await expect(tools).toBeHidden();
+  // a key still takes a tool, and the button says that one is in hand
+  await page.keyboard.press('t');
+  await expect(button).toHaveClass(/armed/);
+  await page.keyboard.press('Escape');
+  await expect(button).not.toHaveClass(/armed/);
+
+  await button.click();
+  await expect(tools).toBeVisible();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(tools).toBeVisible();
+});
+
+test('someone who has drawn before finds the tools open', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('pulse.draw.ETHUSDT', JSON.stringify([{ id: 1, type: 'hline', points: [{ t: 1, p: 2 }] }])));
+  await openTerminal(page);
+  await expect(page.locator('#tools')).toBeVisible();
+});
+
+test('a link to a pair that does not exist opens the most traded one', async ({ page }) => {
+  await openTerminal(page, '#screener:NOPEUSDT');
+  await expect(selected(page)).toHaveText('BTC');
+});
+
+test('the views beside a chart have no buttons for the panes they do not have', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTerminal(page);
+  await expect(page.locator('#list-btn')).toBeVisible();
+  for (const view of ['heatmap', 'densities', 'signals', 'setups']) {
+    await page.locator(`.view[data-view="${view}"]`).click();
+    await expect(page.locator('#list-btn')).toBeHidden();
+    // the chart takes its new width a frame after the view changes
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), view).toBe(0);
+  }
 });

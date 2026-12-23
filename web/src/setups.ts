@@ -126,7 +126,7 @@ export class SetupJournal {
             </tr>`;
           })
           .join('')
-      : `<tr><td class="empty" colspan="8">${t('Finished trades will be listed here. The first ones take a few hours: a setup needs a trend, a breakout and growing open interest at the same time.')}</td></tr>`;
+      : `<tr><td class="empty" colspan="8"><p>${t('Finished trades will be listed here. The first ones take a few hours: a setup needs a trend, a breakout and growing open interest at the same time.')}</p></td></tr>`;
   }
 
   private renderOpen() {
@@ -145,7 +145,7 @@ export class SetupJournal {
             </tr>`;
           })
           .join('')
-      : `<tr><td class="empty" colspan="8">${t('No setup is open right now. The scanner looks at the 40 most traded pairs every time a 15m or 1h candle closes.')}</td></tr>`;
+      : `<tr><td class="empty" colspan="8"><p>${t('No setup is open right now. The scanner looks at the 40 most traded pairs every time a 15m or 1h candle closes.')}</p></td></tr>`;
   }
 }
 

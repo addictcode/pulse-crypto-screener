@@ -203,7 +203,11 @@ export class Screener {
     };
     this.bindEvents();
     market.snapshot.on(() => {
-      if (!market.rows.has(this.state.selected)) this.state.selected = 'BTCUSDT';
+      // a pair that was delisted, or a link with a typo: the most traded one instead of an empty chart
+      if (!market.rows.has(this.state.selected)) {
+        const [top] = [...market.rows.values()].sort((a, b) => b.vol24h - a.vol24h);
+        this.state.selected = top?.symbol ?? 'BTCUSDT';
+      }
       this.render();
       this.onSelect(this.state.selected);
     });
@@ -237,12 +241,13 @@ export class Screener {
     return this.lists.find((l) => l.id === this.activeList) ?? this.lists[0];
   }
 
-  /** Built-in presets, the watchlists, then the filters the user built. */
+  /** The user's own lists and filters come before the built-in ones nobody has asked for yet. */
   private presets(): Preset[] {
     return [
-      ...PRESETS,
+      ...PRESETS.slice(0, 2),
       ...this.lists.map((l) => ({ id: `watch:${l.id}`, label: l.name, test: (r: SymbolMetrics) => l.symbols.includes(r.symbol) })),
       ...this.custom.map((c) => ({ id: `custom:${c.id}`, label: c.name, test: (r: SymbolMetrics, ctx: RowContext) => matches(c.rules, r, ctx.wall, ctx.gap) })),
+      ...PRESETS.slice(2),
     ];
   }
 
@@ -397,7 +402,7 @@ export class Screener {
       const n = rows.filter((r) => p.test(r, this.context(r)) && (watch || r.vol24h >= this.state.minVolume)).length;
       // the star marks the list that the stars in the table add to
       const mark = watch ? `<span class="i mark">${p.id === `watch:${this.active().id}` ? ICONS.starFill : ICONS.star}</span>` : '';
-      return `<button class="preset${watch ? ' watch' : ''}" role="tab" data-preset="${p.id}" aria-selected="${p.id === selected}">${mark}${escapeHtml(p.label)}<span class="count">${n}</span></button>`;
+      return `<button class="preset${watch ? ' watch' : ''}" role="tab" data-preset="${p.id}" aria-selected="${p.id === selected}">${mark}${escapeHtml(p.label)}<span class="count">${n || ''}</span></button>`;
     });
     // a custom preset can be edited while it is selected; a new one can always be added
     const edit = selected.startsWith('custom:')
@@ -418,7 +423,7 @@ export class Screener {
       const sorted = on ? ` sorted${this.state.ascending ? ' asc' : ''}` : '';
       const aria = on ? ` aria-sort="${this.state.ascending ? 'ascending' : 'descending'}"` : '';
       // the star column has no visible title, but a screen reader still needs one
-      const label = c.key === 'star' ? `<span class="sr-only">${t('Watchlist')}</span>` : c.label;
+      const label = c.key === 'star' ? `<span class="sr">${t('Watchlist')}</span>` : c.label;
       const term = c.term ? ` data-term="${c.term}"` : '';
       // a sortable column or one with an explanation is reachable with Tab: Enter sorts, focus explains
       const focus = c.sortable !== false || c.term ? ' tabindex="0"' : '';

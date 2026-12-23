@@ -8,8 +8,8 @@ import './record.css';
 
 import { duration } from './ago';
 import { STANDALONE, downtime, signalAudit, signalStats } from './api';
-import { pct } from './format';
 import { localize, mountLangSwitch, t } from './i18n';
+import { percentText } from './plain-number';
 import { followed, overall, type Followed } from './record-math';
 import { load, save } from './storage';
 import type { OutcomeStats } from './types';
@@ -41,7 +41,10 @@ $('rec-period').addEventListener('click', (e) => {
 function cell(f: Followed | null) {
   if (!f) return '<td class="mute">–</td>';
   const tone = f.move > 0 ? 'up' : f.move < 0 ? 'down' : '';
-  return `<td><span class="${tone}">${pct(f.move, 2)}</span><span class="rec-share">${t('{share} their way', { share: `${Math.round(f.share * 100)}%` })}</span></td>`;
+  const share = `${Math.round(f.share * 100)}%`;
+  // on a phone only the number: its words would push the hour, the column that matters, off the screen
+  const [before, after] = t('{share} their way', { share }).split(share).map((words) => (words ? `<span class="rec-words">${words}</span>` : ''));
+  return `<td><span class="${tone}">${percentText(f.move)}</span><span class="rec-share">${before}${share}${after}</span></td>`;
 }
 
 function row(s: OutcomeStats) {
@@ -84,9 +87,10 @@ async function show() {
   if (hour) {
     $('rec-n').textContent = String(total);
     $('rec-share').textContent = `${Math.round(hour.share * 100)}%`;
-    $('rec-move').textContent = pct(hour.move, 2);
+    $('rec-move').textContent = percentText(hour.move);
     $('rec-move').className = hour.move > 0 ? 'up' : hour.move < 0 ? 'down' : '';
   }
+  $('rec-rows').closest('table')!.classList.toggle('none', !stats.length);
   $('rec-rows').innerHTML = stats.length
     ? stats.map(row).join('')
     : `<tr><td colspan="5" class="mute">${t('No measured signals in this period yet.')}</td></tr>`;

@@ -1,4 +1,4 @@
-import { load, save } from './storage';
+import { load, save, stored } from './storage';
 
 interface Saved {
   /** Width of the pair list and height of the feeds under the chart, in pixels; absent means the default. */
@@ -6,6 +6,8 @@ interface Saved {
   dock?: number;
   listOff?: boolean;
   dockOff?: boolean;
+  /** The drawing tools beside the chart; absent until the button is pressed once. */
+  tools?: boolean;
 }
 
 const MIN_LIST = 260;
@@ -30,6 +32,7 @@ export class Layout {
     this.desk.querySelectorAll<HTMLElement>('.sash').forEach((handle) => this.bind(handle, handle.dataset.pane as 'list' | 'dock'));
     document.getElementById('list-btn')!.addEventListener('click', () => this.toggleList());
     document.getElementById('dock-btn')!.addEventListener('click', () => this.toggleDock());
+    document.getElementById('tools-btn')!.addEventListener('click', () => this.toggleTools());
     this.apply();
   }
 
@@ -40,6 +43,18 @@ export class Layout {
 
   toggleDock() {
     this.state.dockOff = !this.state.dockOff;
+    this.commit();
+  }
+
+  /**
+   * A dozen drawing icons are not what a newcomer came for: they wait behind one button, and are
+   * open from the start only for someone who has drawn here before.
+   */
+  private toolsOn = this.state.tools ?? stored('draw.').some((key) => load<unknown[]>(key, []).length > 0);
+
+  toggleTools() {
+    this.toolsOn = !this.toolsOn;
+    this.state.tools = this.toolsOn;
     this.commit();
   }
 
@@ -68,13 +83,14 @@ export class Layout {
     };
     size('list', list);
     size('dock', dock);
-    const flag = (name: 'nolist' | 'nodock', on: boolean | undefined, button: string) => {
+    const flag = (name: 'nolist' | 'nodock' | 'notools', on: boolean | undefined, button: string) => {
       if (on) document.body.dataset[name] = '';
       else delete document.body.dataset[name];
       document.getElementById(button)!.setAttribute('aria-pressed', String(!on));
     };
     flag('nolist', listOff, 'list-btn');
     flag('nodock', dockOff, 'dock-btn');
+    flag('notools', !this.toolsOn, 'tools-btn');
   }
 
   /** Dragging a border resizes the pane behind it; a double click gives the default size back. */

@@ -61,7 +61,7 @@ test('picking a mode subscribes this browser with its watchlist and language', a
   await page.locator('#set-push').selectOption('off');
   await expect.poll(() => sent.length).toBe(2);
   expect(sent[1]).toEqual({ off: { endpoint: 'https://fcm.googleapis.com/fcm/send/test' } });
-  expect(await page.evaluate(() => localStorage.getItem('pulse.pushMode'))).toBe('"off"');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('pulse.pushMode'))).toBe('"off"');
 });
 
 test('an iPhone outside the Home Screen is told how to get notifications', async ({ browser }) => {

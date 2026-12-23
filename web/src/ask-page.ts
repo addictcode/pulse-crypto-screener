@@ -6,8 +6,9 @@ import { candleChart } from './candle-svg';
 import { coinHref } from './coin-href';
 import { escapeHtml } from './event-rows';
 import { signalWords, since } from './event-text';
-import { base, pct, px } from './format';
+import { base } from './format';
 import { lang, t } from './i18n';
+import { localNumbers, percentText, priceText } from './plain-number';
 import type { Answer, Signal, SiteLinks } from './types';
 import { hit } from './visit';
 
@@ -16,7 +17,6 @@ await boot('ask');
 const $ = (id: string) => document.getElementById(id)!;
 const talk = $('as-talk');
 const input = $('as-q') as HTMLInputElement;
-const comma = (text: string) => (lang === 'ru' ? text.replace('.', ',') : text);
 
 /** The pair the talk is about: "why?" after "what's up with INIT?" is about INIT. */
 let about: string | null = null;
@@ -25,7 +25,7 @@ let links: SiteLinks = { bot: '', channel: '' };
 
 // ---------- the parts of an answer ----------
 
-const paragraphs = (text: string[]) => text.map((p) => `<p class="as-in">${escapeHtml(p)}</p>`).join('');
+const paragraphs = (text: string[]) => text.map((p) => `<p class="as-in">${escapeHtml(localNumbers(p))}</p>`).join('');
 
 function byline(a: Answer): string {
   const left = a.left === null ? '' : ` ${t('AI answers left today: {n}.', { n: a.left })}`;
@@ -38,7 +38,7 @@ function byline(a: Answer): string {
 function figures(a: Answer): string {
   if (!a.figures.length) return '';
   return `<dl class="as-figures">${a.figures
-    .map((f) => `<div><dt>${escapeHtml(f.label)}</dt><dd class="${f.tone}">${escapeHtml(f.value)}${f.note ? `<small>${escapeHtml(f.note)}</small>` : ''}</dd></div>`)
+    .map((f) => `<div><dt>${escapeHtml(f.label)}</dt><dd class="${f.tone}">${escapeHtml(localNumbers(f.value))}${f.note ? `<small>${escapeHtml(localNumbers(f.note))}</small>` : ''}</dd></div>`)
     .join('')}</dl>`;
 }
 
@@ -62,7 +62,7 @@ function past(a: Answer): string {
   if (!a.past.length) return '';
   return (
     `<section class="as-past"><h3>${escapeHtml(t('The last events of {coin} and the hour after', { coin: base(a.symbol ?? '') }))}</h3><ol>` +
-    a.past.map((s) => `<li><span>${escapeHtml(shortly(s))} <time>${since(s.time)}</time></span><span class="${(s.ret1h ?? 0) > 0 ? 'up' : (s.ret1h ?? 0) < 0 ? 'down' : ''}">${comma(pct(s.ret1h))}</span></li>`).join('') +
+    a.past.map((s) => `<li><span>${escapeHtml(shortly(s))} <time>${since(s.time)}</time></span><span class="${(s.ret1h ?? 0) > 0 ? 'up' : (s.ret1h ?? 0) < 0 ? 'down' : ''}">${percentText(s.ret1h)}</span></li>`).join('') +
     '</ol></section>'
   );
 }
@@ -76,7 +76,7 @@ function shortly(s: Signal): string {
 const coins = (a: Answer) =>
   a.coins.length
     ? `<ul class="as-coins">${a.coins
-        .map((c) => `<li><button type="button" data-ask="${escapeHtml(t("What's up with {coin}?", { coin: base(c.symbol) }))}" data-about="${escapeHtml(c.symbol)}"><b>${escapeHtml(base(c.symbol))}</b><span>${escapeHtml(c.price)}</span><span class="${c.tone}">${escapeHtml(c.change)}</span></button></li>`)
+        .map((c) => `<li><button type="button" data-ask="${escapeHtml(t("What's up with {coin}?", { coin: base(c.symbol) }))}" data-about="${escapeHtml(c.symbol)}"><b>${escapeHtml(base(c.symbol))}</b><span>${escapeHtml(localNumbers(c.price))}</span><span class="${c.tone}">${escapeHtml(c.change)}</span></button></li>`)
         .join('')}</ul>`
     : '';
 
@@ -103,7 +103,7 @@ async function chart(box: HTMLElement, a: Answer) {
     if (!drawn) return box.remove();
     const name = base(a.symbol!);
     box.innerHTML =
-      `<div class="co-chart as-in" role="img" aria-label="${escapeHtml(t('{coin} price: from {low} to {high} in the period', { coin: name, low: px(drawn.low), high: px(drawn.high) }))}">${drawn.svg}<span class="co-hi">${px(drawn.high)}</span><span class="co-lo">${px(drawn.low)}</span></div>` +
+      `<div class="co-chart as-in" role="img" aria-label="${escapeHtml(t('{coin} price: from {low} to {high} in the period', { coin: name, low: priceText(drawn.low), high: priceText(drawn.high) }))}">${drawn.svg}<span class="co-hi">${priceText(drawn.high)}</span><span class="co-lo">${priceText(drawn.low)}</span></div>` +
       `<small>${escapeHtml(recent ? t('The last hour.') : t('The last 24 hours.'))}${drawn.marked ? ` ${escapeHtml(t('The light band is the moment of the event'))}` : ''}</small>`;
   } catch {
     box.remove();
@@ -146,7 +146,7 @@ async function put(question: string, symbol: string | null = about) {
 function show(body: HTMLElement, a: Answer) {
   const wait = a.canAi;
   body.innerHTML =
-    `<h2 class="as-in">${escapeHtml(a.title)}</h2>` +
+    `<h2 class="as-in">${escapeHtml(localNumbers(a.title))}</h2>` +
     `<div class="as-text">${wait ? `<span class="sr">${escapeHtml(t('Putting it into words.'))}</span>${WAIT}` : paragraphs(a.text)}</div>` +
     `<p class="as-by">${wait ? '' : byline(a)}</p>` +
     alertButton(a) +

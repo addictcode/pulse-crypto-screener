@@ -5,7 +5,7 @@ import { phraseHtml } from './event-rows';
 import { isSharp, signalWords, since, tapeWords } from './event-text';
 import type { SignalType } from './types';
 
-const text = (w: { before: string; value: string; after: string }) => w.before + w.value + w.after;
+const text = (w: { before: string; value: string; after: string }) => (w.before + w.value + w.after).replaceAll('\u00a0', ' ');
 
 describe('an event in plain words', () => {
   it('names the number and what it is', () => {
@@ -15,6 +15,12 @@ describe('an event in plain words', () => {
     expect(signalWords({ type: 'LIQUIDATIONS', value: 640_000, direction: -1 }).tone).toBe('down');
     expect(text(tapeWords({ kind: 'DUMP_1M', value: -1.4 }))).toBe('is down 1.4% in 1 min');
     expect(tapeWords({ kind: 'LIQ_SHORTS', value: 200_000 }).tone).toBe('up');
+    // a large order right at the price is not "0.00% away"
+    expect(text(signalWords({ type: 'WALL', value: 0.001, direction: 1 }))).toBe('is <0.01% away from a large buy order');
+  });
+
+  it('keeps a number and its unit on one line', () => {
+    expect(signalWords({ type: 'PUMP', value: 5, direction: 1 }).after).toBe(' in\u00a05\u00a0min');
   });
 
   it('has a phrase with a place for the number for every kind and direction', () => {

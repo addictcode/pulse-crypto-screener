@@ -27,5 +27,3 @@
 .pl-card { display: block; width: min(100%, 360px); height: auto; aspect-ratio: 1080 / 1350; margin-top: 22px; border: 1px solid var(--rule); background: var(--bg-1); }
 .pl-links { margin-top: 22px; }
 .pl-links a { color: var(--ink-2); }
-/* the landing lays its footer over the bottom of the last screen; here it simply follows the page */
-body.play .foot { height: auto; margin-top: 0; padding-top: 24px; background: none; }

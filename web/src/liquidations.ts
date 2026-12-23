@@ -29,7 +29,7 @@ export class LiquidationsPanel {
         return `<li class="liq-row ${side}${fresh.has(l) ? ' enter' : ''}">
           <time>${hms(l.time)}</time><span class="s">${base(l.symbol)}</span>
           <span class="${l.side === 'LONG' ? 'down' : 'up'}">${l.side === 'LONG' ? t('Long') : t('Short')}</span>
-          <span class="v"><i style="width:${Math.max(2, Math.round((value / max) * 36))}px"></i><span class="${value >= RULES.bigLiquidations ? 'strong' : 'dim'}">${usd(value)}</span></span>
+          <span class="v"><i style="width:${Math.max(2, Math.round((value / max) * 24))}px"></i><span class="${value >= RULES.bigLiquidations ? 'strong' : 'dim'}">${usd(value)}</span></span>
         </li>`;
       })
       .join('');

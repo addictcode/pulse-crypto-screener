@@ -240,6 +240,7 @@ const palette = new Palette(market, selectSymbol, (): Command[] => [
   },
   { label: t('Show or hide the pair list'), icon: 'sidebar', hint: 'L', run: () => layout.toggleList() },
   { label: t('Show or hide the feeds under the chart'), icon: 'dock', hint: 'B', run: () => layout.toggleDock() },
+  { label: t('Show or hide the drawing tools'), icon: 'edit', run: () => layout.toggleTools() },
   { label: t('All columns in the list'), icon: 'columns', run: () => screener.setWide(!screener.wide) },
   ...Object.keys(INTERVALS).map((tf, i): Command => ({
     label: t('Timeframe {tf}', { tf }),
