@@ -1,5 +1,5 @@
-import { usd } from './format';
-import { lang, t } from './i18n';
+import { t } from './i18n';
+import { comma, money } from './plain-number';
 import type { Signal, SignalType, TapeItem, TapeKind } from './types';
 
 /**
@@ -13,22 +13,15 @@ export interface Words {
   tone: 'up' | 'down' | 'hot';
 }
 
-const comma = (text: string) => (lang === 'ru' ? text.replace('.', ',') : text);
-
-/** Money the way it is said: "$640 тыс." in Russian, "$640K" elsewhere. */
-export function money(v: number): string {
-  if (lang !== 'ru') return usd(v);
-  if (v >= 1e9) return `$${comma((v / 1e9).toFixed(1))} млрд`;
-  if (v >= 1e6) return `$${comma((v / 1e6).toFixed(1))} млн`;
-  if (v >= 1e3) return `$${Math.round(v / 1e3)} тыс.`;
-  return `$${Math.round(v)}`;
-}
-
 const percent = (v: number, digits = 1) => `${comma(Math.abs(v).toFixed(digits))}%`;
+
+/** How far a large order is: never "0.00%", which reads as an error. */
+const distance = (v: number) => (Math.abs(v) < 0.005 ? `<${comma('0.01')}%` : percent(v, 2));
 
 /** `phrase` still holds {v}: the place of the number. */
 function words(phrase: string, value: string, tone: Words['tone']): Words {
-  const [before = '', after = ''] = phrase.split('{v}');
+  // "in 5 min" stays on one line
+  const [before = '', after = ''] = phrase.replace(/(\S+) (\d+) (?=\p{L})/gu, '$1\u00a0$2\u00a0').split('{v}');
   return { before, value, after, tone };
 }
 
@@ -50,7 +43,7 @@ export function signalWords(s: Pick<Signal, 'type' | 'value' | 'direction'>): Wo
     case 'LIQUIDATIONS':
       return liquidated(down, s.value);
     case 'WALL':
-      return words(down ? t('is {v} away from a large sell order', { v: HOLE }) : t('is {v} away from a large buy order', { v: HOLE }), percent(s.value, 2), 'hot');
+      return words(down ? t('is {v} away from a large sell order', { v: HOLE }) : t('is {v} away from a large buy order', { v: HOLE }), distance(s.value), 'hot');
   }
 }
 

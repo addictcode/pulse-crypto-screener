@@ -4,10 +4,11 @@ import { coinHref } from './coin-href';
 import { startSummary, STANDALONE } from './api';
 import { eventRows, refreshTimes, rowHtml, type EventRow } from './event-rows';
 import { isSharp } from './event-text';
-import { base, pct, px, tone } from './format';
+import { base, tone } from './format';
 import { t } from './i18n';
 import { Market } from './market';
 import { myCoins } from './my-coins';
+import { percentText, priceText } from './plain-number';
 import { mountStaleBanner } from './stale';
 import { load, save } from './storage';
 
@@ -60,7 +61,7 @@ function renderCoins() {
   coins.innerHTML = symbols
     .map((symbol) => {
       const row = market.rows.get(symbol);
-      return `<li><a href="${coinHref(symbol)}"><b>${base(symbol)}</b><span>${row ? px(row.price) : '–'}</span><span class="${tone(row?.ch24h ?? null)}">${pct(row?.ch24h ?? null)}</span></a></li>`;
+      return `<li><a href="${coinHref(symbol)}"><b>${base(symbol)}</b><span>${row ? priceText(row.price) : '–'}</span><span class="${tone(row?.ch24h ?? null)}">${percentText(row?.ch24h ?? null)}</span></a></li>`;
     })
     .join('');
 }

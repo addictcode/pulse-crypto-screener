@@ -113,6 +113,7 @@ export const RU: Record<string, string> = {
   'Chart only (F)': 'Только график (F)',
   'Could not load {tf} candles: {error}': 'Не удалось загрузить свечи {tf}: {error}',
   'Drawing tools': 'Инструменты рисования',
+  'Show or hide the drawing tools': 'Показать или скрыть инструменты рисования',
   'Cursor: select and move drawings': 'Курсор: выбирать и двигать построения',
   'Trend line': 'Трендовая линия',
   'Ray': 'Луч',
@@ -444,9 +445,11 @@ export const RU: Record<string, string> = {
   'Connecting to the market.': 'Подключаемся к рынку.',
   'WIF jumps 2.8% in five minutes': 'WIF растёт на 2,8% за 5 минут',
   'Price 0.8421, +9.6% on the day. Volume 4.1× the hourly pace, open interest +3.2% over 15 minutes.':
-    'Цена 0.8421, +9,6% за день. Объём в 4,1× выше часового темпа, открытый интерес +3,2% за 15 минут.',
+    'Цена 0,8421, +9,6% за день. Объём в 4,1× выше часового темпа, открытый интерес +3,2% за 15 минут.',
   'Pump, 14:32 UTC': 'Памп, 14:32 UTC',
   'Signal record': 'Статистика сигналов',
+  '60,329': '60\u00a0329',
+  '×1.3–2.4': '×1,3–2,4',
   'Ask Pulse': 'Спросить',
   'Ask about any coin': 'Спроси про любую монету',
   'See it live': 'Смотреть вживую',
@@ -499,16 +502,15 @@ export const RU: Record<string, string> = {
   'longs liquidated': 'лонгов ликвидировано',
   'shorts liquidated': 'шортов ликвидировано',
   'Market data, not financial advice.': 'Рыночные данные, не инвестиционный совет.',
-  'R records a video, Esc leaves': 'R — записать видео, Esc — выйти',
+  'R records a video, Esc leaves': 'R записывает видео, Esc закрывает',
   'In the frame: record it to a video file': 'В кадре: записать его в видеофайл',
-  'R stops and saves the video': 'R — остановить и сохранить видео',
-  'Recording the whole tab: this browser cannot cut it to the frame. R stops.': 'Пишется вся вкладка: этот браузер не умеет обрезать запись по кадру. R — стоп.',
+  'R stops and saves the video': 'R останавливает запись и сохраняет видео',
+  'Recording the whole tab: this browser cannot cut it to the frame. R stops.': 'Пишется вся вкладка: этот браузер не умеет обрезать запись по кадру. R останавливает запись.',
   'This browser cannot record the screen. Chrome can.': 'Этот браузер не умеет записывать экран. Chrome умеет.',
 
   // ---------- signal record page ----------
   '90d': '90д',
   'Record': 'Статистика',
-  'Home': 'Главная',
   'Pulse signal record': 'Pulse: статистика сигналов',
   'The record': 'Статистика',
   'Every signal Pulse fires is checked 5 minutes, 15 minutes and an hour later. This is what followed, all of it, including the times the price turned the other way.':
@@ -535,7 +537,7 @@ export const RU: Record<string, string> = {
   'So Pulse is for seeing a move as it happens and understanding the market, not for guessing the next candle.':
     'Поэтому Pulse нужен, чтобы видеть движение в момент, когда оно происходит, и понимать рынок, а не угадывать следующую свечу.',
   'What a signal does mark is a market waking up: the hour after a pump, dump, volume or open interest signal moved 1.3 to 2.4 times as much as that pair\'s usual hour, in both halves of the data. Which way it went was a coin toss.':
-    'Что сигнал действительно отмечает — рынок просыпается: час после пампа, дампа, объёма или скачка открытого интереса был в 1,3–2,4 раза размашистее обычного часа этой пары, на обеих половинах данных. Куда — как монетка.',
+    'Что сигнал действительно отмечает, это что рынок проснулся: час после пампа, дампа, объёма или скачка открытого интереса был в 1,3–2,4 раза размашистее обычного часа этой пары, на обеих половинах данных. А куда, решает монетка.',
   'Read the study and how it was done': 'Исследование целиком и как оно сделано',
   'The second study: open interest, funding and how much the market moves after a signal':
     'Второе исследование: открытый интерес, фандинг и насколько рынок двигается после сигнала',
@@ -580,19 +582,19 @@ export const RU: Record<string, string> = {
   'Notifications could not be turned on. Try again later.': 'Не получилось включить уведомления. Попробуй позже.',
   // ---------- words explained in place, the first-visit tour ----------
   'Funding: a payment between longs and shorts every few hours that keeps the futures price near the spot price. Positive means longs pay shorts.':
-    'Фандинг — платёж между лонгами и шортами раз в несколько часов, который держит цену фьючерса рядом со спотом. Положительный — лонги платят шортам.',
+    'Фандинг: платёж между лонгами и шортами раз в несколько часов, который держит цену фьючерса рядом со спотом. Если он положительный, лонги платят шортам.',
   'Open interest: the total size of open futures positions. When it rises, new money is coming into the pair; it does not say on which side.':
-    'Открытый интерес — общий размер открытых позиций по фьючерсу. Растёт — в пару заходят новые деньги; на чьей они стороне, он не говорит.',
+    'Открытый интерес: общий размер открытых позиций по фьючерсу. Растёт, значит в пару заходят новые деньги; на чьей они стороне, он не говорит.',
   'A wall: a resting order in the order book many times larger than the levels around it. It may hold the price for a while, or be pulled.':
-    'Стена — лимитная заявка в стакане, в разы крупнее соседних уровней. Может какое-то время держать цену, а может быть снята.',
+    'Стена: лимитная заявка в стакане, в разы крупнее соседних уровней. Может какое-то время держать цену, а может быть снята.',
   'A liquidation: the exchange closes a position that ran out of margin. Waves of them come with sharp moves.':
-    'Ликвидация — биржа закрывает позицию, у которой кончилась маржа. Волны ликвидаций сопровождают резкие движения.',
+    'Ликвидация: биржа закрывает позицию, у которой кончилась маржа. Волны ликвидаций сопровождают резкие движения.',
   "Volume surge: trading in the last five minutes against this pair's hourly pace. 3× is three times as busy as usual.":
-    'Всплеск объёма — торговля за последние пять минут против часового темпа этой пары. 3× — втрое оживлённее обычного.',
+    'Всплеск объёма: торговля за последние пять минут против часового темпа этой пары. 3× значит втрое оживлённее обычного.',
   'NATR: the average range of one candle in percent of the price. How widely this pair usually swings.':
-    'NATR — средний размах одной свечи в процентах от цены. Насколько широко обычно ходит эта пара.',
+    'NATR: средний размах одной свечи в процентах от цены. Насколько широко обычно ходит эта пара.',
   'A sharp move in minutes. The hour after one is usually livelier than an ordinary hour, either way.':
-    'Резкое движение за минуты. Час после такого обычно размашистее обычного — в любую сторону.',
+    'Резкое движение за минуты. Час после такого обычно размашистее, в любую сторону.',
   "Far busier trading than this pair's usual pace: the market woke up here.": 'Торгуют намного активнее обычного для этой пары: здесь рынок проснулся.',
   'Open positions grew or shrank fast: money is coming into this pair or leaving it.': 'Открытые позиции быстро выросли или сократились: деньги заходят в пару или уходят из неё.',
   'One side pays the other unusually much to keep its positions open.': 'Одна сторона платит другой необычно много, чтобы держать позиции открытыми.',
@@ -600,16 +602,16 @@ export const RU: Record<string, string> = {
   'The price came close to a large resting order in the book.': 'Цена подошла к крупной заявке в стакане.',
   'The whole market': 'Весь рынок',
   'Every Binance USDT perpetual in one list, re-sorted live. Tap a row to open its chart; words with a dotted line explain themselves.':
-    'Все бессрочные USDT-фьючерсы Binance в одном списке, сортируются вживую. Нажми на строку — откроется график; слова с пунктиром объясняют себя сами.',
+    'Все бессрочные USDT-фьючерсы Binance в одном списке, сортируются вживую. Нажми на строку, и откроется график; слова с пунктиром объясняют себя сами.',
   'The chart': 'График',
   'The pair you picked, with its signals and liquidations marked. Drawing tools and indicators sit above it.':
-    'Выбранная пара, на ней отмечены сигналы и ликвидации. Инструменты рисования и индикаторы — над графиком.',
+    'Выбранная пара, на ней отмечены сигналы и ликвидации. Инструменты рисования и индикаторы открываются кнопками над графиком.',
   'What is happening': 'Что происходит',
   'Pumps, dumps, volume bursts and liquidation waves the moment they happen. A signal says what happened, not where the price goes next.':
     'Пампы, дампы, всплески объёма и волны ликвидаций в момент события. Сигнал говорит, что произошло, а не куда цена пойдёт дальше.',
   'Find anything': 'Найти что угодно',
   'Search finds any pair, view or command.': 'Поиск находит любую пару, раздел или команду.',
-  'On a keyboard it is Ctrl K, and ? lists every shortcut.': 'С клавиатуры — Ctrl K, а ? покажет все горячие клавиши.',
+  'On a keyboard it is Ctrl K, and ? lists every shortcut.': 'С клавиатуры это Ctrl K, а ? покажет все горячие клавиши.',
   '{n} of {total}': '{n} из {total}',
   Skip: 'Пропустить',
   Next: 'Дальше',
@@ -633,10 +635,10 @@ export const RU: Record<string, string> = {
   'Play again': 'Сыграть ещё',
   "How Pulse's own signals did": 'Как отработали сигналы самого Pulse',
   'Pulse does not guess either. On 60,000 real signals the price went their way within the hour 44 to 48% of the time. What it can show is where the market woke up, as it happens.':
-    'Pulse тоже не угадывает. На 60 тысячах настоящих сигналов цена за час шла в их сторону в 44–48% случаев. Что он может показать — где рынок проснулся, в тот же момент.',
+    'Pulse тоже не угадывает. На 60 тысячах настоящих сигналов цена за час шла в их сторону в 44–48% случаев. Что он может показать, это где рынок проснулся, в тот же момент.',
   'Real Binance charts from the archive. Not financial advice.': 'Настоящие графики Binance из архива. Не финансовый совет.',
   'Played so far: {games} games, you guessed {you} of {rounds}, the coin {coin}.':
-    'Сыграно игр: {games}. Ты угадал {you} из {rounds}, монетка — {coin}.',
+    'Сыграно игр: {games}. Ты угадал {you} из {rounds}, монетка {coin}.',
   'You {you} · coin {coin}': 'Ты {you} · монетка {coin}',
   'Round {n} of {total}': 'Раунд {n} из {total}',
   'Right.': 'Угадал.',
@@ -648,7 +650,7 @@ export const RU: Record<string, string> = {
   dump: 'дамп',
   higher: 'выше',
   lower: 'ниже',
-  'You guessed {you} of {total}. The coin: {coin}.': 'Ты угадал {you} из {total}. Монетка — {coin}.',
+  'You guessed {you} of {total}. The coin: {coin}.': 'Ты угадал {you} из {total}. Монетка: {coin}.',
   'the coin: {coin}/{total}': 'монетка: {coin}/{total}',
   'Real Binance charts. Can you beat a coin?': 'Настоящие графики Binance. Обыграешь монетку?',
   'Picture saved, link copied': 'Картинка сохранена, ссылка скопирована',
@@ -659,7 +661,7 @@ export const RU: Record<string, string> = {
 
   // ---------- landing: the first screen and the proof (F2) ----------
   'Pulse watches every Binance futures pair twice a second and shows sharp moves, volume bursts and liquidations the moment they happen. Where the price goes next it does not guess, and neither does anyone honest.':
-    'Pulse дважды в секунду смотрит на все фьючерсы Binance и показывает резкие движения, всплески объёма и ликвидации в момент, когда они происходят. Куда цена пойдёт дальше, он не угадывает — и никто честный не угадывает.',
+    'Pulse дважды в секунду смотрит на все фьючерсы Binance и показывает резкие движения, всплески объёма и ликвидации в момент, когда они происходят. Куда цена пойдёт дальше, он не угадывает, и никто честный не угадывает.',
   'We checked the signals ourselves.': 'Мы проверили сигналы сами.',
   "Before asking anyone to trust them, we replayed Pulse's own rules on 91 days of Binance's archive, 150 pairs. This is what came out.":
     'Прежде чем просить им доверять, мы прогнали правила Pulse на 91 дне архива Binance по 150 парам. Вот что получилось.',
@@ -681,7 +683,7 @@ export const RU: Record<string, string> = {
   'The exchange data is {v} old: Pulse is reconnecting to Binance. The numbers on screen are not live.': 'Данным биржи уже {v}: Pulse переподключается к Binance. Числа на экране не живые.',
   'No data from Binance for {v}. The demo reads it straight from your browser; Binance may be unreachable from your network.': 'От Binance нет данных уже {v}. Демо читает биржу прямо из браузера; возможно, из вашей сети Binance недоступен.',
   'Status': 'Статус',
-  'Pulse was not running for {time} of these {days} days ({when}, UTC): there are no signals from then, and nothing is counted for it.': 'Pulse не работал {time} из этих дней ({days}) — {when}, UTC: сигналов за это время нет, и в статистику оно не входит.',
+  'Pulse was not running for {time} of these {days} days ({when}, UTC): there are no signals from then, and nothing is counted for it.': 'Pulse не работал {time} из этих дней ({days}), а именно {when} UTC. Сигналов за это время нет, и в статистику оно не входит.',
   '{n} d': '{n} д',
   // ---------- the simple feed's lines and the shorter landing (PLAN-6) ----------
   "Feed": "Лента",

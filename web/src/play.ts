@@ -6,8 +6,8 @@ import './theme.css';
 import './landing.css';
 import './play.css';
 
-import { pct } from './format';
 import { lang, localize, mountLangSwitch, t } from './i18n';
+import { percentText } from './plain-number';
 import { drawFrame } from './play-chart';
 import {
   ROUNDS, answerOf, coinToss, finish, nextPack, priceRange, score, storeSeries, storedPlayed, storedSeries, storedTotals, verdict,
@@ -100,14 +100,14 @@ function answer(pick: Pick) {
   const coin = series.coins[i];
   $('pl-ask').hidden = true;
   $('pl-after').hidden = false;
-  $('pl-verdict').textContent = `${right ? t('Right.') : t('Not this time.')} ${t('An hour later: {move}', { move: pct(r.hour, 2) })}`;
+  $('pl-verdict').textContent = `${right ? t('Right.') : t('Not this time.')} ${t('An hour later: {move}', { move: percentText(r.hour) })}`;
   $('pl-verdict').dataset.tone = right ? 'up' : 'down';
   $('pl-reveal').textContent = t('It was {coin}, {day}: a {kind} of {move} in five minutes. The coin said {side}.', {
     coin: r.coin,
     day: day(r.day),
     kind: r.type === 'PUMP' ? t('pump') : t('dump'),
     // five minutes as the signal counts them: from the open four candles back to the signal close
-    move: pct(Math.abs((r.candles[r.at][3] / r.candles[r.at - 4][0] - 1) * 100), 1).replace(/^[+−-]/, ''),
+    move: percentText(Math.abs((r.candles[r.at][3] / r.candles[r.at - 4][0] - 1) * 100), 1).replace(/^[+−-]/, ''),
     side: coin === 'up' ? t('higher') : t('lower'),
   });
   $('pl-next').textContent = i + 1 === ROUNDS ? t('See the result') : t('Next round');

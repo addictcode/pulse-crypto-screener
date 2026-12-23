@@ -7,11 +7,12 @@ import './landing.css';
 
 import { coinHref } from './coin-href';
 import { eventRows, refreshTimes, rowHtml } from './event-rows';
-import { base, pct, px, tone, usd } from './format';
+import { base, tone } from './format';
 import { localize, mountLangSwitch, t } from './i18n';
 import { STANDALONE, startSummary } from './api';
 import { Market } from './market';
 import type { VoxelPlanet } from './planet';
+import { localNumbers, money, percentText, priceText } from './plain-number';
 import { tapeLabel } from './tape';
 import { loadTelegramTargets, mountTelegram, telegramAnchor } from './telegram';
 import { mountStaleBanner } from './stale';
@@ -54,7 +55,7 @@ if (hasWebgl && !savesData) {
             tip.hidden = true;
             return;
           }
-          tip.innerHTML = `<b>${base(coin.symbol)}</b>${px(coin.price)} <span class="${tone(coin.ch24h)}">${pct(coin.ch24h)}</span> <span class="mute">${usd(coin.vol24h)}</span>`;
+          tip.innerHTML = `<b>${base(coin.symbol)}</b>${priceText(coin.price)} <span class="${tone(coin.ch24h)}">${percentText(coin.ch24h)}</span> <span class="mute">${money(coin.vol24h)}</span>`;
           // keep the note on the side of the pointer that has room for it
           const left = x > layer.clientWidth - 260;
           tip.style.transform = `translate3d(${x + (left ? -14 : 14)}px, ${y + 14}px, 0) translateX(${left ? '-100%' : '0'})`;
@@ -160,7 +161,7 @@ document.querySelectorAll('.reveal').forEach((el) => arrivals.observe(el));
 market.newTape.on((items) => {
   items.slice(0, 3).forEach((item) => {
     const { label, value, tone: mood } = tapeLabel(item);
-    planet?.pulse(item.symbol, `<b>${base(item.symbol)}</b>${label} <span class="${mood}">${value}</span>`, mood);
+    planet?.pulse(item.symbol, `<b>${base(item.symbol)}</b>${label} <span class="${mood}">${localNumbers(value)}</span>`, mood);
   });
 });
 
@@ -193,8 +194,8 @@ function renderTicker() {
   for (const [symbol, cells] of tickerCells) {
     const row = market.rows.get(symbol);
     if (!row) continue;
-    const price = px(row.price);
-    const change = pct(row.ch24h);
+    const price = priceText(row.price);
+    const change = percentText(row.ch24h);
     shown.set(symbol, price + change);
     if (tickerShown.get(symbol) === price + change) continue;
     for (const cell of cells) {
@@ -213,7 +214,8 @@ function renderStats() {
   $('s-pairs').textContent = market.rows.size ? String(market.rows.size) : '–';
   const since = Date.now() - 5 * 60_000;
   const liquidated = market.liquidations.filter((l) => l.time >= since).reduce((sum, l) => sum + l.price * l.quantity, 0);
-  $('s-liq').textContent = usd(liquidated);
+  // nothing heard yet is not "nobody was liquidated"
+  $('s-liq').textContent = market.receivedAt ? money(liquidated) : '–';
 }
 setInterval(renderStats, 1_000);
 market.snapshot.on(renderStats);
@@ -243,7 +245,7 @@ function renderMovers() {
   if (!movers.length) return;
   ($('movers-preview') as HTMLTableElement).tBodies[0].innerHTML = movers
     .map(
-      (r) => `<tr><td>${base(r.symbol)}</td><td class="r">${px(r.price)}</td><td class="r ${tone(r.ch5m)}">${pct(r.ch5m)} ${t('5m')}</td><td class="r mute">${usd(r.vol24h)}</td></tr>`,
+      (r) => `<tr><td>${base(r.symbol)}</td><td class="r">${priceText(r.price)}</td><td class="r ${tone(r.ch5m)}">${percentText(r.ch5m)} ${t('5m')}</td><td class="r mute">${money(r.vol24h)}</td></tr>`,
     )
     .join('');
 }
