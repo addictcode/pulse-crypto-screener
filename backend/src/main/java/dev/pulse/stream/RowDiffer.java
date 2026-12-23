@@ -16,7 +16,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>
  * Every {@code keyframeEvery} ticks whole rows go out again, the way video codecs send keyframes:
  * a client that connected between two ticks, or a field that changed and changed back unseen,
- * can never drift for long. Not thread safe: only the broadcaster thread uses it.
+ * can never drift for long. Not thread safe: only the broadcaster's tick uses it, one at a time.
  */
 final class RowDiffer {
 
