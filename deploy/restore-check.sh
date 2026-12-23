@@ -15,11 +15,13 @@ if [ -z "$dump" ] || [ ! -f "$dump" ]; then
   exit 1
 fi
 counts="$dump.counts"
+# the same PostgreSQL as the live one
+image=$(sed -n 's/^ *image: *\(postgres:.*\)/\1/p' "$(dirname "$0")/../compose.prod.yaml")
 name=pulse-restore-check-$$
 trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
 
 echo "restoring $dump ($(du -h "$dump" | cut -f1)) into a throwaway container"
-docker run -d --rm --name "$name" -e POSTGRES_PASSWORD=check -e POSTGRES_USER=pulse -e POSTGRES_DB=pulse postgres:17-alpine >/dev/null
+docker run -d --rm --name "$name" -e POSTGRES_PASSWORD=check -e POSTGRES_USER=pulse -e POSTGRES_DB=pulse "$image" >/dev/null
 # over TCP: while the image sets itself up it runs a temporary server that listens on the socket
 # only, and a restore into that one is cut off when it stops
 for _ in $(seq 1 90); do

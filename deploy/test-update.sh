@@ -34,14 +34,15 @@ PULSE_HTTPS_PORT=18443
 PULSE_BACKEND_IMAGE=$backend
 PULSE_WEB_IMAGE=$web
 ENV
+postgres=$(sed -n 's/^ *image: *\(postgres:.*\)/\1/p' compose.prod.yaml)
 # a commit whose backend answers with its version, or with an error when it is broken
 version() { # name, http status
   cat > backend/Dockerfile <<DOCKER
-FROM postgres:17-alpine
+FROM $postgres
 RUN printf '#!/bin/sh\nread -r line\nprintf "HTTP/1.0 $2\\\\r\\\\n\\\\r\\\\n$1"\n' > /reply && chmod +x /reply
 ENTRYPOINT ["nc", "-lk", "-p", "8080", "-e", "/reply"]
 DOCKER
-  printf 'FROM postgres:17-alpine\nENTRYPOINT ["nc", "-lk", "-p", "80", "-e", "cat"]\nLABEL version=%s\n' "$1" > web/Dockerfile
+  printf 'FROM %s\nENTRYPOINT ["nc", "-lk", "-p", "80", "-e", "cat"]\nLABEL version=%s\n' "$postgres" "$1" > web/Dockerfile
   git commit -qam "$1"
 }
 compose() { docker compose -f compose.prod.yaml "$@"; }
