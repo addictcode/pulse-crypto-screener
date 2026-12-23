@@ -82,7 +82,12 @@ class TelegramBot {
     private final TelegramLinks links;
     private final SignalHistory history;
     private final DensityScanner density;
+    private final DigestLog digests;
     private volatile LocalDate digestPostedFor;
+    /** After a digest that could not be posted: not again before this moment. */
+    private volatile ZonedDateTime digestRetryAt;
+    /** Charges the owner has been told about, so a long outage is one message and not one per attempt. */
+    private final Set<String> unrecorded = ConcurrentHashMap.newKeySet();
     private final PremiumService premium;
     private final ExplainService explain;
     /** Mondays at this hour (UTC) every subscriber gets their week; negative: never. */
@@ -95,8 +100,9 @@ class TelegramBot {
 
     TelegramBot(PulseProperties properties, AccountService accounts, SignalHistory history, MarketStore market,
                 OrderBookStore books, DensityScanner density, AlertService alerts, VisitLog visits, TelegramLinks links,
-                PremiumService premium, ExplainService explain, AskService ask, @Value("${pulse.telegram.weekly-hour:9}") int weeklyHour) {
+                PremiumService premium, ExplainService explain, AskService ask, DigestLog digests, @Value("${pulse.telegram.weekly-hour:9}") int weeklyHour) {
         this.premium = premium;
+        this.digests = digests;
         this.explain = explain;
         this.weeklyHour = weeklyHour;
         this.config = properties.telegram();
@@ -169,10 +175,13 @@ class TelegramBot {
     /** A price alert goes out at once, on its own thread: it is rare and must not wait behind a digest. */
     @EventListener
     void onAlert(AlertFired event) {
+        if (!running) {
+            return;
+        }
         DeliverySettings settings = accounts.settings(event.alert().userId());
         Long chat = settings.telegramChatId();
-        if (running && chat != null && (config.open() || isOwner(chat))) {
-            Thread.ofVirtual().name("telegram-alert").start(() -> reply(chat, TelegramFormat.alert(event, settings.russian(false))));
+        if (chat != null && (config.open() || isOwner(chat))) {
+            Thread.ofVirtual().name("telegram-alert").start(() -> sender.deliver(chat, TelegramFormat.alert(event, settings.russian(false))));
         }
     }
 
@@ -210,8 +219,12 @@ class TelegramBot {
                 List<TelegramUpdate> updates = api.getUpdates(offset);
                 failures = 0;
                 for (TelegramUpdate update : updates) {
-                    offset = update.updateId() + 1;
+                    if (update.payment() == null) {
+                        offset = update.updateId() + 1;
+                    }
                     handle(update, System.currentTimeMillis());
+                    // the Stars are taken already: until the payment is recorded Telegram has to keep it for us
+                    offset = update.updateId() + 1;
                 }
             } catch (RuntimeException e) {
                 long backoff = Math.min(60_000, 1_000L << Math.min(failures++, 6));
@@ -450,8 +463,13 @@ class TelegramBot {
     private void weeklyLoop() {
         while (running) {
             ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
-            if (WeeklySummary.due(weeklyHour, now)) {
-                sendWeekly(now.toInstant());
+            try {
+                if (WeeklySummary.due(weeklyHour, now)) {
+                    sendWeekly(now.toInstant());
+                }
+            } catch (RuntimeException e) {
+                // whoever has not had their week yet is still due a minute later
+                log.warn("Telegram: weekly summaries interrupted: {}", api.redact(e.toString()));
             }
             sleep(60_000);
         }
@@ -468,7 +486,7 @@ class TelegramBot {
             }
             List<String> watchlist = accounts.watchlistOf(user.getId());
             boolean ru = "ru".equals(user.getLang());
-            reply(user.getTelegramChatId(), WeeklySummary.format(WeeklySummary.moves(week, watchlist, ms), !watchlist.isEmpty(), ru));
+            sender.deliver(user.getTelegramChatId(), WeeklySummary.format(WeeklySummary.moves(week, watchlist, ms), !watchlist.isEmpty(), ru));
             accounts.weeklySent(user.getId(), now);
             sent++;
             sleep(TelegramSender.GAP_MS);
@@ -517,9 +535,20 @@ class TelegramBot {
             log.warn("Telegram: payment from chat {} for an unknown invoice ({} {})", chat, payment.amount(), payment.currency());
             return;
         }
-        Instant until = premium.recordPayment(chat, payment.chargeId(), payment.amount(), Instant.now());
+        Instant until;
+        try {
+            until = premium.recordPayment(chat, payment.chargeId(), payment.amount(), Instant.now());
+        } catch (RuntimeException e) {
+            log.error("Telegram: payment {} from chat {} is not recorded yet, it will be tried again: {}", payment.chargeId(), chat, e.toString());
+            if (unrecorded.add(payment.chargeId())) {
+                tellOwner("telegram-premium", "Premium: chat " + chat + " paid " + payment.amount() + " Stars, but the payment could not be recorded. "
+                        + "I keep trying and write again when it is. Charge <code>" + TelegramFormat.escape(payment.chargeId()) + "</code>");
+            }
+            throw e;
+        }
+        unrecorded.remove(payment.chargeId());
         boolean ru = "ru".equals(accounts.telegramUser(chat).getLang());
-        reply(chat, ru ? "Спасибо! Премиум включён до " + day(until, true) + " UTC." : "Thank you! Premium is on until " + day(until, false) + " UTC.");
+        sender.deliver(chat, ru ? "Спасибо! Премиум включён до " + day(until, true) + " UTC." : "Thank you! Premium is on until " + day(until, false) + " UTC.");
         tellOwner("telegram-premium", "Premium: chat " + chat + " paid " + payment.amount() + " Stars, until " + DAY.format(until)
                 + " UTC. Charge <code>" + TelegramFormat.escape(payment.chargeId()) + "</code>");
     }
@@ -591,30 +620,46 @@ class TelegramBot {
                 DailyDigest.largest(density.latest().walls(), DailyDigest.WALLS), now, ru);
     }
 
-    /** Once a day, in the configured hour: a restart inside that hour does not post it twice. */
+    /** Once a day, in the configured hour. */
     static boolean digestDue(Integer hour, ZonedDateTime now, LocalDate lastPosted) {
         return hour != null && now.getHour() == hour && !now.toLocalDate().equals(lastPosted);
     }
 
-    /** Posts the digest to the channel if it is due at {@code now}; true if it went out. */
+    /**
+     * Posts the digest to the channel if it is due at {@code now}; true if it went out. The day is
+     * claimed in the database first, so a restart inside the hour does not post it twice, and given
+     * back if Telegram did not take it, so it is tried again ten minutes later.
+     */
     boolean postDigestIfDue(ZonedDateTime now) {
-        if (!running || channel == null || !digestDue(config.digestHour(), now, digestPostedFor)) {
+        ZonedDateTime retryAt = digestRetryAt;
+        if (!running || channel == null || !digestDue(config.digestHour(), now, digestPostedFor) || retryAt != null && now.isBefore(retryAt)) {
             return false;
         }
+        boolean ours = digests.claim(now.toLocalDate());
         digestPostedFor = now.toLocalDate();
+        if (!ours) {
+            return false; // posted before a restart
+        }
         try {
             String site = TelegramFormat.siteLine(config.siteUrl(), config.digestInRussian());
             api.sendMessage((Object) config.channel(), digest(config.digestInRussian()) + (site.isEmpty() ? "" : "\n" + site));
             return true;
         } catch (RuntimeException e) {
             log.warn("Telegram: digest post failed: {}", api.redact(e.getMessage()));
+            digestRetryAt = now.plusMinutes(10);
+            digestPostedFor = null;
+            digests.release(now.toLocalDate());
             return false;
         }
     }
 
     private void digestLoop() {
         while (running) {
-            postDigestIfDue(ZonedDateTime.now(ZoneOffset.UTC));
+            try {
+                postDigestIfDue(ZonedDateTime.now(ZoneOffset.UTC));
+            } catch (RuntimeException e) {
+                log.warn("Telegram: digest not posted: {}", api.redact(e.toString()));
+            }
             sleep(30_000);
         }
     }

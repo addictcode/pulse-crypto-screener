@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Predicate;
 
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.config.AutowireCapableBeanFactory;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -62,6 +64,7 @@ class DigestIT {
     private static final Queue<String> pendingUpdates = new ConcurrentLinkedQueue<>();
     private static final List<String> sent = new CopyOnWriteArrayList<>();
     private static final AtomicLong updateIds = new AtomicLong();
+    private static final AtomicBoolean unavailable = new AtomicBoolean();
 
     @Autowired
     private MarketStore market;
@@ -69,6 +72,8 @@ class DigestIT {
     private SignalHistory history;
     @Autowired
     private TelegramBot bot;
+    @Autowired
+    private AutowireCapableBeanFactory beans;
 
     @BeforeAll
     static void startFakeTelegram() throws IOException {
@@ -81,7 +86,13 @@ class DigestIT {
             respond(exchange, "{\"ok\":true,\"result\":[" + (update == null ? "" : update) + "]}");
         });
         telegram.createContext("/botTEST-TOKEN/sendMessage", exchange -> {
-            sent.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            String message = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            if (unavailable.get()) {
+                exchange.sendResponseHeaders(502, -1);
+                exchange.close();
+                return;
+            }
+            sent.add(message);
             respond(exchange, "{\"ok\":true,\"result\":{}}");
         });
         telegram.createContext("/botTEST-TOKEN/setMyCommands", exchange -> respond(exchange, "{\"ok\":true,\"result\":true}"));
@@ -122,6 +133,35 @@ class DigestIT {
         assertThat(awaitSent(body -> body.contains("\"chat_id\":\"@pulse_digest\"") && body.contains("Pulse за сутки")
                 && body.contains("DGST +17.3% за 5 мин") && body.contains("через час −4.2%")
                 && body.contains("шорты $2.5M") && body.contains("Не финансовый совет"))).isTrue();
+    }
+
+    @Test
+    void aRestartInTheDigestsHourDoesNotPostItAgain() {
+        ZonedDateTime nine = ZonedDateTime.of(2030, 1, 2, 9, 1, 0, 0, ZoneOffset.UTC);
+        assertThat(bot.postDigestIfDue(nine)).isTrue();
+
+        TelegramBot restarted = beans.createBean(TelegramBot.class);
+        restarted.start();
+        try {
+            assertThat(restarted.postDigestIfDue(nine.plusMinutes(5))).isFalse();
+        } finally {
+            restarted.stop();
+        }
+    }
+
+    @Test
+    void aDigestTelegramDidNotTakeIsPostedAFewMinutesLater() {
+        ZonedDateTime nine = ZonedDateTime.of(2030, 1, 3, 9, 1, 0, 0, ZoneOffset.UTC);
+        unavailable.set(true);
+        try {
+            assertThat(bot.postDigestIfDue(nine)).isFalse();
+        } finally {
+            unavailable.set(false);
+        }
+
+        assertThat(bot.postDigestIfDue(nine.plusMinutes(1))).as("not every half a minute").isFalse();
+        assertThat(bot.postDigestIfDue(nine.plusMinutes(11))).isTrue();
+        assertThat(bot.postDigestIfDue(nine.plusMinutes(12))).isFalse();
     }
 
     @Test

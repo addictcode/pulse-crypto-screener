@@ -61,4 +61,14 @@ class PremiumServiceIT {
         assertThat(premium.acceptable(PremiumProperties.PAYLOAD, "USD", 250)).isFalse();
         assertThat(premium.acceptable("something-else", "XTR", 250)).isFalse();
     }
+
+    @Test
+    void aLongChargeIdIsRecorded() {
+        // Telegram does not promise a length, and a payment must not fail over it
+        String charge = "stx" + "A".repeat(300);
+
+        premium.recordPayment(9_004, charge, 250, NOW);
+
+        assertThat(premium.active(9_004, NOW)).isTrue();
+    }
 }

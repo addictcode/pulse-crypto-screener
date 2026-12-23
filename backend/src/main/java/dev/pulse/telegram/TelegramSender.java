@@ -84,9 +84,16 @@ final class TelegramSender {
     }
 
     private void deliver(long chatId, List<Signal> signals, boolean ru) {
-        String text = signals.size() >= DIGEST_FROM
+        deliver(chatId, signals.size() >= DIGEST_FROM
                 ? TelegramFormat.digest(signals, ru)
-                : String.join("\n\n", signals.stream().map(s -> TelegramFormat.signal(s, ru)).toList());
+                : String.join("\n\n", signals.stream().map(s -> TelegramFormat.signal(s, ru)).toList()));
+    }
+
+    /**
+     * Sends one message now, on the caller's thread, trying again when Telegram asks to wait or
+     * cannot be reached. Never throws: the loop above has everybody else's signals to send.
+     */
+    void deliver(long chatId, String text) {
         for (int attempt = 0; attempt < 3; attempt++) {
             try {
                 api.sendMessage(chatId, text);
@@ -96,12 +103,21 @@ final class TelegramSender {
                 sleep(e.retryAfterSeconds * 1000);
             } catch (TelegramApi.Blocked e) {
                 log.info("Telegram: chat {} blocked the bot, unsubscribing", chatId);
-                onBlocked.accept(chatId);
+                unsubscribe(chatId);
                 return;
             } catch (RuntimeException e) {
                 log.warn("Telegram: send failed: {}", api.redact(e.getMessage()));
                 sleep(2_000);
             }
+        }
+    }
+
+    private void unsubscribe(long chatId) {
+        try {
+            onBlocked.accept(chatId);
+        } catch (RuntimeException e) {
+            // no database for a moment: the next message to this chat is refused too and tries again
+            log.warn("Telegram: chat {} could not be unsubscribed: {}", chatId, api.redact(e.getMessage()));
         }
     }
 
