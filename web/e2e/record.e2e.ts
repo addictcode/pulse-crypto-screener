@@ -17,7 +17,7 @@ test('the record says what the numbers mean and links the study behind it', asyn
   await expect(shows.locator('h2')).toHaveText('Что показывает статистика');
   await expect(shows).toContainText('а не что будет дальше');
   await expect(study).toHaveText('Исследование целиком и как оно сделано');
-  await expect(shows).toContainText('рынок просыпается');
+  await expect(shows).toContainText('рынок проснулся');
 });
 
 test('the record says how many signals the exchange candles confirmed', async ({ page }) => {

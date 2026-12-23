@@ -130,7 +130,7 @@ test('the first screen leads to the feed, and the proof gives the real numbers',
   await expect(page).toHaveURL(/\/feed\/$/);
   await page.goBack();
   const proof = page.locator('#proof');
-  await expect(proof.locator('dd')).toHaveText(['60 329', '44–48%', '×1.3–2.4']);
+  await expect(proof.locator('dd')).toHaveText(['60,329', '44–48%', '×1.3–2.4']);
   await expect(proof).toContainText('does not tell you where the price goes');
   await expect(proof.locator('a[href="record/"]')).toBeVisible();
 });

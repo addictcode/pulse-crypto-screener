@@ -62,7 +62,7 @@ test.describe('on a phone', () => {
     const liqs = page.locator('h2.p-title[data-term="liquidation"]');
     await liqs.scrollIntoViewIfNeeded();
     await liqs.tap();
-    await expect(page.locator('.term-tip')).toContainText('Ликвидация — биржа закрывает позицию');
+    await expect(page.locator('.term-tip')).toContainText('Ликвидация: биржа закрывает позицию');
     const tip = (await page.locator('.term-tip').boundingBox())!;
     expect(tip.x).toBeGreaterThanOrEqual(0);
     expect(tip.x + tip.width).toBeLessThanOrEqual(390);
