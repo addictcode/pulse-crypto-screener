@@ -80,6 +80,7 @@ function visits(pair: string): Visit[] {
         { path: `${to}/learn/`, ...at },
         { path: `${to}/learn/liquidations/`, ...at },
         { path: `${to}/premium/`, ...at },
+        { path: `${to}/privacy/`, ...at },
       ];
     }),
     ...TERMINAL.map((lang) => ({ path: `/app/#screener:${pair}`, lang, choose: true, live: terminalLive })),

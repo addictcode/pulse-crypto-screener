@@ -63,7 +63,7 @@
 		try_files {path} {path}/index.html /index.html
 		# the public pages, the sitemap and robots.txt carry absolute addresses (canonical, hreflang),
 		# written as https://{{.Host}}: the domain is known only here, not where the image was built
-		@seo path /index.html /ru/* /record/* /play/* /feed/* /ask/* /coin/* /top/* /learn/* /sitemap.xml /robots.txt
+		@seo path /index.html /ru/* /record/* /play/* /feed/* /ask/* /coin/* /top/* /learn/* /privacy/* /sitemap.xml /robots.txt
 		templates @seo {
 			mime text/html text/plain text/xml application/xml
 		}

@@ -104,4 +104,14 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://{{.Host}}/ask/"/>
     <xhtml:link rel="alternate" hreflang="ru" href="https://{{.Host}}/ru/ask/"/>
   </url>
+  <url>
+    <loc>https://{{.Host}}/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://{{.Host}}/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://{{.Host}}/ru/privacy/"/>
+  </url>
+  <url>
+    <loc>https://{{.Host}}/ru/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://{{.Host}}/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://{{.Host}}/ru/privacy/"/>
+  </url>
 </urlset>

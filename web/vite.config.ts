@@ -5,6 +5,7 @@ import { defineConfig } from 'vite';
 
 import { seoPages } from './seo';
 import { RU } from './src/locale-ru';
+import { PRIVACY } from './src/locale-privacy';
 import { SIMPLE } from './src/locale-simple';
 
 // The landing at /, the simple feed at /feed/, a coin at /coin/BTC/ and the questions at /ask/, the terminal at /app/, the signal
@@ -29,7 +30,7 @@ function buildId(): string {
 export default defineConfig({
   define: { 'import.meta.env.VITE_BUILD': JSON.stringify(buildId()) },
   // Russian twins at /ru/ with the text in the HTML, canonical and hreflang (seo.ts)
-  plugins: [seoPages({ ...RU, ...SIMPLE }, process.env.VITE_STANDALONE === '1')],
+  plugins: [seoPages({ ...RU, ...SIMPLE, ...PRIVACY }, process.env.VITE_STANDALONE === '1')],
   build: {
     rollupOptions: {
       input: {
@@ -44,6 +45,7 @@ export default defineConfig({
         top: resolve(import.meta.dirname, 'top/index.html'),
         learn: resolve(import.meta.dirname, 'learn/index.html'),
         premium: resolve(import.meta.dirname, 'premium/index.html'),
+        privacy: resolve(import.meta.dirname, 'privacy/index.html'),
       },
     },
   },
