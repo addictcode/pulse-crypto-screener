@@ -206,18 +206,13 @@ Workflow `ci.yml` после зелёных тестов на `main` заход�
    строки туннеля (`PULSE_SITE_ADDRESS`, `PULSE_HTTP_PORT`, `PULSE_PUBLIC_ORIGIN`) не переносить:
    у сервера свои.
 4. **Залить дамп на сервер и восстановить.** На сервере уже есть пустая база, созданная при
-   первом запуске. Её пересоздают целиком, а не чистят `--clean`: если на маке были не все
-   миграции, таблицы новых остались бы, а журнал Liquibase из дампа о них не знает, и бэкенд не
-   запустится («already exists»).
+   первом запуске. `deploy/restore.sh` поднимает дамп рядом с ней, сверяет и только потом меняет
+   их местами, а прежнюю базу оставляет под другим именем:
    ```bash
    scp -i ~/.ssh/oracle_pulse ~/Backups/pulse/pulse-move.dump pulse@IP:
    ssh -i ~/.ssh/oracle_pulse pulse@IP
    cd /opt/pulse
-   deploy/backup.sh before-move
-   docker compose -f compose.prod.yaml stop backend
-   docker compose -f compose.prod.yaml exec -T postgres psql -U pulse -d postgres -c 'drop database pulse' -c 'create database pulse owner pulse'
-   docker compose -f compose.prod.yaml exec -T postgres pg_restore -U pulse -d pulse --no-owner < ~/pulse-move.dump
-   docker compose -f compose.prod.yaml up -d backend
+   deploy/restore.sh ~/pulse-move.dump
    docker compose -f compose.prod.yaml logs --tail 50 backend
    ```
    В логах Liquibase не должно быть ошибок; если на маке были не все миграции, бэкенд докатит
@@ -227,7 +222,8 @@ Workflow `ci.yml` после зелёных тестов на `main` заход�
    deploy/home.sh publish https://mypulse.duckdns.org
    ```
    Постоянная ссылка ведёт только на `*.trycloudflare.com` и `*.duckdns.org`; для своего домена
-   его надо добавить в проверку адреса в `index.html` в корне репозитория и в `deploy/home.sh`.
+   его надо добавить в проверку адреса в `index.html` в корне репозитория и влить в `main`:
+   `deploy/home.sh publish` читает правило оттуда.
 6. **Погасить стек на маке.** Данные остаются в Docker-томе — ещё одна копия на всякий случай:
    ```bash
    deploy/home.sh stop
@@ -248,7 +244,25 @@ Workflow `ci.yml` после зелёных тестов на `main` заход�
 rsync -a -e "ssh -i ~/.ssh/oracle_pulse" pulse@IP:backups/ ~/Backups/pulse/server/
 ```
 
-Восстановить дамп — как в шаге 9.4, с нужным файлом из `backups/`.
+Восстановить дамп: `deploy/restore.sh ~/backups/ФАЙЛ.dump` из `/opt/pulse`. Команда для удаления
+прежней базы, когда всё проверено, печатается в конце.
+
+Если ночной дамп или недельная проверка восстановления не удались, а `PULSE_HEARTBEAT_URL` задан,
+сервер сразу поднимает тревогу в healthchecks.io (пинг `/fail`). Следующий обычный пинг через
+минуту её снимет, но письмо или сообщение уже придёт.
+
+## Обновление и откат
+
+`deploy/update.sh` снимает дамп, запускает новую версию и ждёт до 4 минут, пока бэкенд ответит на
+`/api/status`. Не ответил: возвращается прошлая версия (её образы хранятся с меткой `rollback`), а
+деплой в Actions становится красным. Вернуться руками, если версия работает, но плохо:
+
+```bash
+ssh pulse@IP 'cd /opt/pulse && deploy/update.sh --rollback'
+```
+
+Базу откат не трогает: миграции в ней только добавляют, и прошлая версия с ней работает. Если
+вернуть надо и данные, есть `deploy/restore.sh` и дамп `pre-deploy`.
 
 ## Что настроено на сервере
 
