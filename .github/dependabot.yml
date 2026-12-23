@@ -44,6 +44,12 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+    ignore:
+      # from v6 its cache is a closed component with terms of use to accept: the owner's decision
+      - dependency-name: gradle/actions/setup-gradle
+        update-types: ["version-update:semver-major"]
+      - dependency-name: gradle/actions
+        update-types: ["version-update:semver-major"]
 
   # A new major of PostgreSQL does not read the old one's data directory, and Java and Node majors
   # are a decision of their own: those are not proposed.

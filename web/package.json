@@ -12,7 +12,7 @@
     "stack": "e2e-stack/run.sh"
   },
   "devDependencies": {
-    "@playwright/test": "^1.64.0",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@types/three": "^0.187.0",
     "axe-core": "^4.14.1",

@@ -12,7 +12,7 @@ version=$(node -p "require('@playwright/test/package.json').version")
 network=${STACK_NETWORK:-pulse-load_default}
 docker run --rm --init --ipc=host \
   --network "$network" \
-  -e STACK_URL="${STACK_URL:-http://web}" -e CI="${CI:-}" -e HOME=/tmp \
+  -e STACK_URL="${STACK_URL:-http://pulse.test}" -e CI="${CI:-}" -e HOME=/tmp \
   --user "$(id -u):$(id -g)" \
   -v "$PWD:/web" -w /web \
   "mcr.microsoft.com/playwright:v$version-noble" \
