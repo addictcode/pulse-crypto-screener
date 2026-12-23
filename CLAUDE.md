@@ -5,9 +5,10 @@
 TikTok. Личный проект студента БГУИР (владелец — Дмитрий), идёт к публичному запуску: бесплатно,
 продвижение через TikTok, позже — монетизация через Telegram Stars.
 
-Этот файл — входная точка для новой сессии Claude Code. Подробности — в `README.md`; планы и их
-статус — в `docs/PLAN.md` … `docs/PLAN-4.md` (сделанное отмечено), **текущий: `docs/PLAN-7.md`** (вопросы к Pulse, ответы ИИ), до него `docs/PLAN-6.md` (простая лента, страницы под поиск, монетизация) и `docs/PLAN-5.md`
-(фазы 0–7: сеть безопасности, честность, ценность, запас на наплыв, контент, качество).
+Этот файл - входная точка для новой сессии Claude Code. Дальше: **`docs/STATUS.md`** (что сделано и что
+осталось), текущий план `docs/PLAN-8.md`, коротко о проекте `README.md`, подробности каждой части
+`docs/REFERENCE.md`. Решения о сервере, деньгах и запуске: `docs/SERVER.md`, `docs/BUSINESS.md`,
+`docs/LAUNCH.md`. Старые планы 1-7 лежат в `docs/archive/`: галочки там местами не проставлены, верить STATUS.
 
 ## Как общаться с владельцем
 
@@ -35,12 +36,12 @@ TikTok. Личный проект студента БГУИР (владелец 
 | Путь | Что |
 |---|---|
 | `backend/` | Java 25, Spring Boot 4, Gradle (Groovy), PostgreSQL + Liquibase, Lombok, constructor injection |
-| `web/` | TypeScript + Vite без фреймворка: лендинг `/`, терминал `/app/`, статистика `/record/`; Lightweight Charts; EN/RU (`locale-ru.ts`, тест ловит непереведённое) |
+| `web/` | TypeScript + Vite без фреймворка: лендинг `/`, лента `/feed/`, монеты `/coin/BTC/`, вопросы `/ask/`, терминал `/app/`, статистика `/record/`, игра `/play/`, `/top/`, `/learn/`, `/premium/`, `/status/`; Lightweight Charts; EN/RU (`locale-ru.ts`, тест ловит непереведённое) |
 | `web/src/lite/` | сборка без сервера (`VITE_STANDALONE=1`, демо на GitHub Pages): копия серверных расчётов — меняешь их на Java, меняй и здесь; расхождение ловит `parity.json` (`ParityTest` пишет, `parity.test.ts` сверяет) |
 | `video/` | ролики на Remotion: 9 шаблонов + серия «Я проверил 60 329 сигналов», RU/EN; `video/README.md` |
 | `research/` | исследование сигналов на архиве Binance: направления не предсказывают (`signals-2026-10.md`), но час после PUMP/DUMP/VOLUME/OI живее обычного (`oi-funding-2026-11.md`) |
 | `loadtest/` | k6, отчёт `REPORT.md`: на сервере 300 зрителей без ошибок, с мака через туннель потолок ~60–150 |
-| `deploy/` | `home.sh` — стек на маке за Cloudflare-туннелем; `oracle/` — переезд на Oracle Cloud Free |
+| `deploy/` | `home.sh` - стек на маке за Cloudflare-туннелем; `server-setup.sh` - любой VPS с Ubuntu 24.04 (шаги в `docs/SERVER.md`); `oracle/` - Oracle Cloud Free (из Беларуси, скорее всего, недоступен) и шаги переноса базы |
 | `.github/workflows/` | `ci` (тесты, деплой на VPS при секретах), `pages` (демо), `video` (рендер в Actions), `server`, `audit` |
 
 ## Как это работает сейчас
@@ -53,7 +54,11 @@ TikTok. Личный проект студента БГУИР (владелец 
   `~/Backups/pulse/`, собирает оба образа из закоммиченного (`git archive`, незакоммиченные правки
   в образ не попадают), перезапускает и проверяет здоровье бэкенда, Liquibase и сайт.
 - Telegram-бот, канал, сводка `/digest`, премиум — в коде, но выключены переменными в `.env`, пока
-  владелец не создаст бота и канал (README, раздел «Telegram-бот»).
+  владелец не создаст бота и канал (`docs/REFERENCE.md`, «Telegram-бот»). Ответы и объяснения ИИ тоже:
+  без ключа текст пишут правила. `compose.prod.yaml` не передаёт бэкенду `PULSE_AI_*`, `ANTHROPIC_API_KEY`
+  и `PULSE_PARTNER_*`: в прод-стеке их не включить одним `.env`.
+- Условия Binance запрещают зарабатывать на их данных без письменного согласия, архив - CC BY-NC-SA
+  (`docs/BUSINESS.md`): премиум, партнёрку и рекламу не включать.
 
 ## Что важно знать (выучено на ошибках)
 
@@ -111,15 +116,13 @@ TikTok. Личный проект студента БГУИР (владелец 
 
 ## Что дальше
 
-1. **Владелец:** создать бота (@BotFather) и канал, заполнить `PULSE_TELEGRAM_*` в `.env` (по шагам —
-   README, «Запуск на живом стеке»; для всех бот открывается только `PULSE_TELEGRAM_OPEN=true`);
-   проверка на healthchecks.io → `PULSE_HEARTBEAT_URL`.
-2. **Переезд на сервер** до публикации роликов — `deploy/oracle/README.md`; затем секреты
-   `VPS_HOST`, `VPS_SSH_KEY`, `VPS_KNOWN_HOSTS` в GitHub, и CI деплоит сам. Перенос базы с мака
-   и постоянной ссылки — шаг 9 там же; дампы и пинг healthchecks.io сервер делает сам (cron).
-3. **Контент:** серия про 60 тысяч сигналов с голосом владельца (`video/out/series/*/voiceover.md`
-   после рендера) + фоновые ролики по `schedule.csv`, 1–2 в день. Ссылка в профиле — с меткой:
-   `https://addictcode.github.io/pulse-crypto-screener/?utm_source=tiktok` (иначе `/visits` не
-   отличит TikTok от прочего).
-4. Через 2–3 недели чистых данных — повторить исследование сигналов на живой статистике:
+Полный список - `docs/STATUS.md`. Коротко:
+
+1. **Владелец:** сервер и домен (`docs/SERVER.md`), затем бот и канал (`PULSE_TELEGRAM_*`, для всех бот
+   открывается только `PULSE_TELEGRAM_OPEN=true`), healthchecks.io → `PULSE_HEARTBEAT_URL`.
+2. **До запуска в коде:** страница о персональных данных; свой домен в проверке адреса в `index.html` и
+   `deploy/home.sh`. После переезда секреты `VPS_HOST`, `VPS_SSH_KEY`, `VPS_KNOWN_HOSTS`, и CI деплоит сам.
+3. **Запуск** по `docs/LAUNCH.md`: бесплатно, ролик в день, главное число - сколько запустили бота. Ссылки
+   с меткой `?utm_source=tiktok`, иначе `/visits` не отличит TikTok от прочего.
+4. Через 2-3 недели чистых данных - повторить исследование сигналов на живой статистике:
    `python3 research/live.py --docker pulse-postgres-1`.
