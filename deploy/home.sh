@@ -5,6 +5,7 @@
 #   deploy/home.sh url       only show the current address
 #   deploy/home.sh publish   point the permanent link (GitHub Pages) at the current address
 #   deploy/home.sh publish https://NAME.duckdns.org   point it at the server after the move
+#                            (a domain of your own: add it to the check in index.html first)
 #   deploy/home.sh watch     keep it online: restart a dead tunnel and republish, until Ctrl+C
 #   deploy/home.sh autostart      run watch by itself whenever this user is logged in (macOS)
 #   deploy/home.sh autostart-off  undo that
@@ -53,10 +54,19 @@ heartbeat() {
 }
 
 publish() {
-  local address=$1 repo sha
-  # the page on GitHub Pages follows only these, so anything else would quietly send people to the demo
-  if ! [[ "$address" =~ ^https://[a-z0-9-]+\.(trycloudflare\.com|duckdns\.org)$ ]] || [[ "$address" == https://api.* ]]; then
-    echo "not an address the permanent link follows: $address (https://NAME.trycloudflare.com or https://NAME.duckdns.org)" >&2
+  local address=$1 repo sha rule
+  # The page on GitHub Pages follows only the addresses its own check lets through; anything else
+  # would quietly send people to the demo. The rule is read from the page, so a domain of your own
+  # is added in one place, index.html, and has to be on main before it is published.
+  rule=$(git show origin/main:index.html | sed -nE 's#.*!/(\^https:.*\$)/\.test\(address\).*#\1#p' | sed 's#\\/#/#g')
+  if [ -z "$rule" ]; then
+    echo "the address check in index.html (origin/main) was not found, not published" >&2
+    return 1
+  fi
+  if ! [[ "$address" =~ $rule ]] || [[ "$address" == https://api.trycloudflare.com ]]; then
+    echo "not an address the permanent link follows: $address" >&2
+    echo "index.html on main allows: $rule" >&2
+    echo "for a domain of your own, add it to that line, merge, git fetch, and publish again" >&2
     return 1
   fi
   if ! command -v gh >/dev/null || ! repo=$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null); then
@@ -201,5 +211,5 @@ PLIST
     rm -f "$HOME/Library/LaunchAgents/$AGENT.plist"
     echo "autostart removed"
     ;;
-  *) echo "usage: deploy/home.sh [up|url|publish|watch|autostart|autostart-off|stop]" >&2; exit 2 ;;
+  *) echo "usage: deploy/home.sh [up|deploy|url|publish|watch|autostart|autostart-off|check|stop]" >&2; exit 2 ;;
 esac
