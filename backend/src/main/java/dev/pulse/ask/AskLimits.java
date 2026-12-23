@@ -43,6 +43,12 @@ class AskLimits {
         return true;
     }
 
+    /** Gives a question back when nobody was asked after all. */
+    synchronized void giveBack(String who, Instant now) {
+        turnDay(now);
+        asked.computeIfPresent(who, (k, used) -> used > 1 ? used - 1 : null);
+    }
+
     /** Takes one request from everybody's budget. Failed requests count too: an outage must not become a storm of retries. */
     boolean takeFromAll(int limit, Instant now) {
         if (limit <= 0) {
