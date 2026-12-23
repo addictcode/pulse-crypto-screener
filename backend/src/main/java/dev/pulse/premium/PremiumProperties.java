@@ -26,8 +26,8 @@ public record PremiumProperties(boolean enabled, int priceStars, int days, Strin
     public PremiumProperties {
         perks = perks == null ? List.of() : List.copyOf(perks);
         perksRu = perksRu == null || perksRu.isEmpty() ? perks : List.copyOf(perksRu);
-        free = free == null ? new PlanLimits(50, 50) : free;
-        paid = paid == null ? new PlanLimits(300, 300) : paid;
+        free = free == null ? new PlanLimits(50, 50, 3) : free;
+        paid = paid == null ? new PlanLimits(300, 300, 50) : paid;
         title = title == null ? "Pulse Premium" : title;
         description = description == null ? "" : description;
     }

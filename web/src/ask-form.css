@@ -1,0 +1,14 @@
+/* The question field: on the feed, on a coin's page and on /ask/ itself. */
+.ask-form { display: flex; align-items: center; gap: 8px; padding: 6px; border: 1px solid var(--rule-strong); border-radius: 14px; background: var(--bg-2); transition: border-color .15s; }
+.ask-form:hover { border-color: var(--ink-3); }
+.ask-form:focus-within { border-color: #fff; }
+.ask-form input { flex: 1 1 0; min-width: 0; height: 44px; padding: 0 12px; border: 0; background: none; color: #fff; font-size: 17px; }
+.ask-form input:focus { outline: none; }
+.ask-form input::placeholder { color: var(--ink-3); opacity: 1; }
+.ask-form button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: #fff; color: var(--bg-0); transition: transform .1s; }
+.ask-form button:hover { background: var(--ink); }
+.ask-form button:active { transform: scale(.94); }
+.ask-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.ask-chips a, .ask-chips button { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 14px; border: 1px solid var(--rule-strong); border-radius: 12px; color: var(--ink-2); font-size: 15px; line-height: 1.25; text-align: left; text-decoration: none; }
+.ask-chips a:hover, .ask-chips button:hover { border-color: var(--ink-3); color: #fff; }
+.fd-ask { margin-bottom: 20px; }

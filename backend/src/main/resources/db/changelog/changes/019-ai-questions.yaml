@@ -1,0 +1,13 @@
+databaseChangeLog:
+  - changeSet:
+      id: 019-ai-questions
+      author: pulse
+      comment: >
+        How many questions the model was asked each day (dev.pulse.ask), so a restart does not
+        reset the daily limit. The questions themselves are not stored anywhere.
+      changes:
+        - createTable:
+            tableName: ai_question_day
+            columns:
+              - column: { name: day, type: date, constraints: { primaryKey: true, primaryKeyName: pk_ai_question_day } }
+              - column: { name: asked, type: int, constraints: { nullable: false } }

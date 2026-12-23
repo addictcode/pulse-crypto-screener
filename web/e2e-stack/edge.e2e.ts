@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 test.describe.configure({ mode: 'parallel' });
 // desktop only (playwright.config.ts): none of this depends on the screen
 
-for (const path of ['/', '/ru/', '/record/', '/play/', '/feed/', '/ru/feed/', '/learn/pumps/', '/top/gainers/', '/sitemap.xml', '/robots.txt']) {
+for (const path of ['/', '/ru/', '/record/', '/play/', '/feed/', '/ru/feed/', '/ask/', '/ru/ask/', '/learn/pumps/', '/top/gainers/', '/sitemap.xml', '/robots.txt']) {
   test(`Caddy filled in the host in ${path}`, async ({ request }) => {
     const response = await request.get(path);
     expect(response.status()).toBe(200);

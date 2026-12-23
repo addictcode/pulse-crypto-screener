@@ -56,6 +56,11 @@ const feedLive = async (page: Page) => {
   await expect(page.locator('.ev-row, #fd-note:not([hidden])').first()).toHaveText(/\S/);
 };
 
+const askLive = async (page: Page) => {
+  await expect(page.locator('.as-turn h2')).toHaveText(/\S/);
+  await expect(page.locator('.as-figures dd').first()).toHaveText(/\S/);
+};
+
 function visits(pair: string): Visit[] {
   return [
     ...PUBLIC.map((lang) => ({ path: '/', lang, choose: true, live: landingLive })),
@@ -69,6 +74,8 @@ function visits(pair: string): Visit[] {
       return [
         { path: `${to}/feed/`, ...at, live: feedLive },
         { path: `${to}/coin/${pair}/`, ...at, live: coinLive },
+        { path: `${to}/ask/`, ...at },
+        { path: `${to}/ask/#q=${to ? 'что с' : 'why is'} ${pair.replace(/USDT$/, '')}&c=${pair}`, ...at, live: askLive },
         { path: `${to}/top/volume/`, ...at, live: listLive },
         { path: `${to}/learn/`, ...at },
         { path: `${to}/learn/liquidations/`, ...at },
@@ -86,7 +93,7 @@ for (const v of visits('PAIR')) {
   test(`${v.path.replace('PAIR', '<pair>')} in ${v.lang}`, async ({ page }) => {
     const w = await watch(page);
     if (v.choose) await page.addInitScript((l) => localStorage.setItem('pulse.lang', JSON.stringify(l)), v.lang);
-    await page.goto(v.path.replace('/coin/PAIR/', `/coin/${pair().replace(/USDT$/, '')}/`).replace('PAIR', pair()));
+    await page.goto(v.path.replace('/coin/PAIR/', `/coin/${pair().replace(/USDT$/, '')}/`).replaceAll('PAIR', pair()));
     await expect(page.locator('html')).toHaveAttribute('lang', v.lang);
     // the stream has its ten seconds: an empty number after that is a broken page, not a slow one
     await page.waitForTimeout(10_000);

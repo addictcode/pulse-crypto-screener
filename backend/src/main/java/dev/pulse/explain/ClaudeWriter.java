@@ -6,14 +6,12 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import com.anthropic.client.AnthropicClient;
-import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.models.beta.AnthropicBeta;
 import com.anthropic.models.beta.messages.BetaOutputConfig;
 import com.anthropic.models.beta.messages.BetaStopReason;
 import com.anthropic.models.beta.messages.MessageCreateParams;
 import com.anthropic.models.beta.messages.StructuredMessageCreateParams;
 
-import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -47,9 +45,9 @@ class ClaudeWriter implements EventWriter {
     private final AnthropicClient client;
     private final AiProperties config;
 
-    ClaudeWriter(AiProperties config) {
+    ClaudeWriter(AnthropicClient client, AiProperties config) {
+        this.client = client;
         this.config = config;
-        this.client = AnthropicOkHttpClient.builder().fromEnv().timeout(config.timeout()).maxRetries(1).build();
         log.info("AI explanations: on, {}, up to {} a day", config.model(), config.dailyLimit());
     }
 
@@ -74,10 +72,5 @@ class ClaudeWriter implements EventWriter {
                 .flatMap(block -> block.text().stream())
                 .reduce((earlier, last) -> last)
                 .map(text -> new Words(text.text().english().strip(), text.text().russian().strip()));
-    }
-
-    @PreDestroy
-    void close() {
-        client.close();
     }
 }

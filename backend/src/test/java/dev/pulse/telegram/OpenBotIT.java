@@ -161,6 +161,17 @@ class OpenBotIT {
     }
 
     @Test
+    void anAlertFromTheSiteIsSetAndNothingElseIsSent() {
+        long visitor = 93;
+        message(visitor, "/start alert-WIF-0_5");
+        // without a live price the alert cannot tell its side, and the bot says so instead of guessing
+        assertThat(awaitSent(body -> body.contains("\"chat_id\":93") && (body.contains("Alert set") || body.contains("No live price")))).isTrue();
+        assertThat(awaitSent(body -> body.contains("\"chat_id\":93") && body.contains("That is all I will send you"))).isTrue();
+        assertThat(accounts.settings(accounts.telegramUser(visitor).getId()).watchlistOnly()).isTrue();
+        assertThat(sent.stream().filter(body -> body.contains("\"chat_id\":93") && body.contains("Signals start now"))).isEmpty();
+    }
+
+    @Test
     void aRussianTelegramIsGreetedInRussianAndToldPulseDoesNotPredict() {
         message(RUSSIAN, "/start", "ru");
         assertThat(awaitSent(body -> body.contains("\"chat_id\":88") && body.contains("Сигналы уже идут")

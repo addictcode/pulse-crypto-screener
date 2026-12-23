@@ -10,6 +10,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -17,6 +19,7 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
+import dev.pulse.ask.AskService;
 import dev.pulse.explain.ExplainService;
 import dev.pulse.account.AccountService;
 import dev.pulse.account.DeliverySettings;
@@ -65,6 +68,8 @@ class TelegramBot {
             java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.ROOT).withZone(ZoneOffset.UTC);
     /** A link from a coin's page, t.me/<bot>?start=coin-BTC: start puts that coin on the watchlist. */
     static final String COIN_LINK = "coin-";
+    /** A link from an answer on the site, ?start=alert-BTC-80912_5: start sets that price alert. */
+    private static final Pattern ALERT_LINK = Pattern.compile("alert-([A-Za-z0-9]{1,30})-(\\d{1,15}(?:_\\d{1,15})?)");
 
     private final PulseProperties.Telegram config;
     private final AccountService accounts;
@@ -90,7 +95,7 @@ class TelegramBot {
 
     TelegramBot(PulseProperties properties, AccountService accounts, SignalHistory history, MarketStore market,
                 OrderBookStore books, DensityScanner density, AlertService alerts, VisitLog visits, TelegramLinks links,
-                PremiumService premium, ExplainService explain, @Value("${pulse.telegram.weekly-hour:9}") int weeklyHour) {
+                PremiumService premium, ExplainService explain, AskService ask, @Value("${pulse.telegram.weekly-hour:9}") int weeklyHour) {
         this.premium = premium;
         this.explain = explain;
         this.weeklyHour = weeklyHour;
@@ -101,7 +106,7 @@ class TelegramBot {
         this.density = density;
         this.accounts = accounts;
         this.market = market;
-        this.commands = new BotCommands(accounts, history, market, books, density, alerts, premium, explain);
+        this.commands = new BotCommands(accounts, history, market, books, density, alerts, premium, explain, ask);
         this.channel = config.hasChannel()
                 ? new ChannelFeed(config.channelDelay(), config.channelPerHour(), config.channelStrength())
                 : null;
@@ -312,7 +317,19 @@ class TelegramBot {
                     : "Stopped. Your settings are kept; /start turns signals back on.");
             return;
         }
-        reply(chat, commands.handle(accounts.telegramUser(chat).getId(), update.text(), ru));
+        long userId = accounts.telegramUser(chat).getId();
+        if (!BotCommands.slow(update.text())) {
+            reply(chat, commands.handle(userId, update.text(), ru));
+            return;
+        }
+        // the model may take half a minute, and a payment waiting in the same queue has ten seconds
+        Thread.ofVirtual().name("bot-question").start(() -> {
+            try {
+                reply(chat, commands.handle(userId, update.text(), ru));
+            } catch (RuntimeException e) {
+                log.warn("Telegram: a question failed: {}", api.redact(String.valueOf(e.getMessage())));
+            }
+        });
     }
 
     /**
@@ -324,8 +341,10 @@ class TelegramBot {
         boolean fresh = accounts.subscribe(chat);
         if (fresh) {
             // t.me/<bot>?start=site arrives as "/start site": the last step of the funnel
-            visits.count(LocalDate.now(ZoneOffset.UTC), FunnelStep.BOT_START, VisitSource.of(coinLink(source) == null ? source : "site"));
+            visits.count(LocalDate.now(ZoneOffset.UTC), FunnelStep.BOT_START, VisitSource.of(coinLink(source) == null && !(source != null && source.startsWith("alert-")) ? source : "site"));
         }
+        Matcher alert = source == null ? null : ALERT_LINK.matcher(source);
+        boolean forAlert = alert != null && alert.matches();
         if (brandNew) {
             accounts.setLang(chat, update.russian() ? "ru" : "en");
             if (coinLink(source) == null) {
@@ -336,6 +355,16 @@ class TelegramBot {
         if ("premium".equals(source)) {
             // the button of /premium/ on the site: the price and the invoice at once
             premium(chat, ru);
+            return;
+        }
+        if (forAlert) {
+            long userId = accounts.telegramUser(chat).getId();
+            reply(chat, commands.handle(userId, "/alert " + alert.group(1) + " " + alert.group(2).replace('_', '.'), ru));
+            if (brandNew) {
+                // asked for one alert, not for the whole market's signals
+                accounts.setWatchlistOnly(userId, true);
+                reply(chat, BotCommands.welcomeToAlert(ru));
+            }
             return;
         }
         String coin = coinLink(source);

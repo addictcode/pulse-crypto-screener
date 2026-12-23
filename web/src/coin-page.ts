@@ -1,5 +1,6 @@
 import { boot, otherLanguage, serverPart, whileVisible } from './simple';
 import { candles, coin, explain, siteLinks, startSummary, STANDALONE } from './api';
+import { askHref, mountAskForm } from './ask-form';
 import { candleChart } from './candle-svg';
 import { eventRows, phraseHtml, refreshTimes, type EventRow } from './event-rows';
 import { signalWords, since } from './event-text';
@@ -195,6 +196,15 @@ if (!name) {
   // the page came in the other language, or without the server's part (the dev server)
   if (otherLanguage() || !$('co-body').firstElementChild) void fillFromServer().catch(() => undefined);
   showFollow();
+  if (!STANDALONE) {
+    mountAskForm(symbol);
+    for (const q of [t('Will {coin} go up?', { coin: name }), t('Large orders in {coin}', { coin: name }), t('Tell me when {coin} falls 5%', { coin: name })]) {
+      const chip = document.createElement('a');
+      chip.href = askHref(q, symbol);
+      chip.textContent = q;
+      $('co-chips').append(chip);
+    }
+  }
   ($('co-terminal') as HTMLAnchorElement).hash = `screener:${symbol}`;
   void siteLinks()
     .then((links) => {

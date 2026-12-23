@@ -5,13 +5,18 @@ import java.time.format.DateTimeFormatter;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import dev.pulse.alert.AlertRejected;
+import dev.pulse.ask.Answer;
+import dev.pulse.ask.AskService;
 import dev.pulse.explain.ExplainService;
 import dev.pulse.explain.Explanation;
 import dev.pulse.premium.PlanLimits;
@@ -42,6 +47,7 @@ final class BotCommands {
     static final List<TelegramApi.Command> MENU = List.of(
             new TelegramApi.Command("signals", "Signal types, on/off and thresholds"),
             new TelegramApi.Command("last", "Latest signals"),
+            new TelegramApi.Command("ask", "Ask about a coin in plain words: what's up with SOL?"),
             new TelegramApi.Command("why", "A coin's latest event in plain words: /why BTC"),
             new TelegramApi.Command("stats", "What the price did after each kind of signal"),
             new TelegramApi.Command("status", "What the screener sees right now"),
@@ -79,9 +85,18 @@ final class BotCommands {
     private final AlertService alerts;
     private final PremiumService premium;
     private final ExplainService explain;
+    private final AskService ask;
+    /** What each person last asked about, so "why?" needs no ticker; only the latest few thousand. */
+    private final Map<Long, String> about = Collections.synchronizedMap(new LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Long, String> eldest) {
+            return size() > 5_000;
+        }
+    });
 
     BotCommands(AccountService accounts, SignalHistory history, MarketStore market, OrderBookStore books, DensityScanner density,
-                AlertService alerts, PremiumService premium, ExplainService explain) {
+                AlertService alerts, PremiumService premium, ExplainService explain, AskService ask) {
+        this.ask = ask;
         this.alerts = alerts;
         this.premium = premium;
         this.explain = explain;
@@ -104,6 +119,9 @@ final class BotCommands {
         String arg1 = parts.length > 1 ? parts[1] : null;
         String arg2 = parts.length > 2 ? parts[2] : null;
         try {
+            if (!command.startsWith("/")) {
+                return ask(userId, text.trim(), ru);
+            }
             return switch (command) {
                 case "/help" -> help(ru);
                 case "/status" -> status(userId, ru);
@@ -117,6 +135,7 @@ final class BotCommands {
                 case "/watchlist" -> watchlist(userId, ru);
                 case "/scope" -> scope(userId, arg1, ru);
                 case "/why" -> why(userId, arg1, ru);
+                case "/ask" -> ask(userId, text.trim().substring(parts[0].length()).trim(), ru);
                 case "/last" -> last(arg1, ru);
                 case "/stats" -> stats(arg1, ru);
                 case "/alert" -> alert(userId, arg1, arg2, ru);
@@ -179,7 +198,7 @@ final class BotCommands {
 
                 /watch ETH - add one more coin
                 /scope all - the whole market instead
-                /why BTC - a coin's latest event in plain words
+                What's up with BTC? - just ask, in plain words
                 /stop - pause everything
 
                 <i>Market data, not a forecast and not financial advice.</i>""", """
@@ -187,8 +206,27 @@ final class BotCommands {
 
                 /watch ETH добавит ещё одну монету
                 /scope all включит весь рынок
-                /why BTC объяснит последнее событие монеты простыми словами
+                Что с BTC? Просто спроси обычными словами
                 /stop поставит всё на паузу
+
+                <i>Рыночные данные, не прогноз и не финансовый совет.</i>""");
+    }
+
+    /** The first message to someone who came for one price alert. */
+    static String welcomeToAlert(boolean ru) {
+        return w(ru, """
+                That is all I will send you. If you want more:
+
+                /watch BTC - sharp events of a coin
+                /scope all - signals of the whole market
+                What's up with BTC? - just ask, in plain words
+
+                <i>Market data, not a forecast and not financial advice.</i>""", """
+                Больше ничего присылать не буду. Если захочешь ещё:
+
+                /watch BTC пришлёт резкие события монеты
+                /scope all включит сигналы по всему рынку
+                Что с BTC? Просто спроси обычными словами
 
                 <i>Рыночные данные, не прогноз и не финансовый совет.</i>""");
     }
@@ -208,6 +246,8 @@ final class BotCommands {
                     /alert <i>тикер цена</i> — сообщить один раз, когда цена дойдёт, например /alert BTC 85000
                     /alerts, /unalert <i>номер | тикер</i> — твои ценовые алерты
                     /last <i>[n]</i> — последние сигналы
+                    <i>Что с BTC?</i> Вопрос можно задать обычными словами, без команды
+                    <i>Сообщи, если ETH упадёт на 5%</i>: алерт тоже
                     /why <i>тикер</i> — последнее событие монеты простыми словами
                     /stats <i>[дни]</i> — что делала цена после каждого вида сигнала
                     /status — что скринер видит прямо сейчас
@@ -232,6 +272,8 @@ final class BotCommands {
                 /alert <i>symbol price</i> - tell me once when the price gets there, e.g. /alert BTC 85000
                 /alerts, /unalert <i>number | symbol</i> - your price alerts
                 /last <i>[n]</i> - latest signals
+                <i>What's up with BTC?</i> Ask in plain words, no command needed
+                <i>Tell me when ETH falls 5%</i>: alerts work the same way
                 /why <i>symbol</i> - the coin's latest event in plain words
                 /stats <i>[days]</i> - what the price did after each kind of signal
                 /status - what the screener sees right now
@@ -392,6 +434,30 @@ final class BotCommands {
         return "<b>" + escape(Text.base(symbol)) + ", " + WHEN.format(Instant.ofEpochMilli(event.time())) + " UTC</b>\n"
                 + escape(text.in(ru)) + "\n<i>" + (text.ai() ? w(ru, "Written by AI from the event's numbers. ", "Написал ИИ по числам события. ") : "")
                 + w(ru, "Not financial advice.", "Не финансовый совет.") + "</i>";
+    }
+
+    /** Whether a message may wait for the model, so the bot must not hold everybody else's messages meanwhile. */
+    static boolean slow(String text) {
+        String t = text.trim().toLowerCase(Locale.ROOT);
+        return !t.startsWith("/") || t.startsWith("/ask") || t.startsWith("/why");
+    }
+
+    /** A question in plain words. "Tell me when BTC falls 5%" sets the alert right away. */
+    private String ask(long userId, String question, boolean ru) {
+        if (question.isBlank()) {
+            return w(ru, "Just write your question, for example: what's up with SOL?", "Просто напиши вопрос, например: что с SOL?");
+        }
+        Answer answer = ask.ask(question, about.get(userId), ru, new AskService.Asker("chat " + userId, limits(userId).questions()), true);
+        if (answer.symbol() != null) {
+            about.put(userId, answer.symbol());
+        }
+        if (answer.alert() != null) {
+            Double price = market.price(answer.symbol());
+            PriceAlert created = alerts.create(userId, answer.symbol(), answer.alert().level(), price == null ? 0 : price, limits(userId).alerts());
+            return w(ru, "Alert set: " + describe(created) + ".\n", "Алерт поставлен: " + describe(created, true) + ".\n")
+                    + escape(String.join("\n", answer.text())) + "\n" + w(ru, "All of them: /alerts", "Все алерты: /alerts");
+        }
+        return TelegramFormat.answer(answer, ru);
     }
 
     private String unwatch(long userId, String arg, boolean ru) {

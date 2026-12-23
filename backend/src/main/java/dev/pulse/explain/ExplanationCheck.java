@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
  * them, and there is no forecast and no advice. Strict on purpose: a refused text costs nothing,
  * the rules have one ready.
  */
-final class ExplanationCheck {
+public final class ExplanationCheck {
 
     static final int MIN_LENGTH = 40;
     static final int MAX_LENGTH = 600;
@@ -33,31 +33,26 @@ final class ExplanationCheck {
 
     /** The reason the pair of texts cannot be shown, or empty when it can. */
     static Optional<String> problem(String en, String ru, String facts) {
-        for (String text : List.of(en, ru)) {
-            if (text.length() < MIN_LENGTH || text.length() > MAX_LENGTH) {
-                return Optional.of("length " + text.length());
-            }
-            if (text.contains("<") || text.contains("http") || text.contains("{{")) {
-                return Optional.of("markup");
-            }
+        return problem(en, facts, MAX_LENGTH).or(() -> problem(ru, facts, MAX_LENGTH));
+    }
+
+    /** The reason one text, in either language, cannot be shown, or empty when it can. */
+    public static Optional<String> problem(String text, String facts, int maxLength) {
+        if (text.length() < MIN_LENGTH || text.length() > maxLength) {
+            return Optional.of("length " + text.length());
         }
-        Matcher forecast = FORECAST_EN.matcher(en);
-        if (forecast.find()) {
-            return Optional.of("forecast: " + forecast.group());
+        if (text.contains("<") || text.contains("http") || text.contains("{{")) {
+            return Optional.of("markup");
         }
-        forecast = FORECAST_RU.matcher(ru);
-        if (forecast.find()) {
-            return Optional.of("forecast: " + forecast.group());
+        for (Pattern pattern : List.of(FORECAST_EN, FORECAST_RU)) {
+            Matcher forecast = pattern.matcher(text);
+            if (forecast.find()) {
+                return Optional.of("forecast: " + forecast.group());
+            }
         }
         Set<String> known = numbers(facts);
-        for (String text : List.of(en, ru)) {
-            for (String number : numbers(text)) {
-                if (!known.contains(number)) {
-                    return Optional.of("a number that is not in the facts: " + number);
-                }
-            }
-        }
-        return Optional.empty();
+        return numbers(text).stream().filter(n -> !known.contains(n)).findFirst()
+                .map(n -> "a number that is not in the facts: " + n);
     }
 
     /** Numbers as digits only with a dot: "1,234.5", "1 234,5" and "1234.50" are the same. */

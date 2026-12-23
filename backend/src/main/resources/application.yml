@@ -144,9 +144,11 @@ pulse:
     free:
       watchlist: 50
       alerts: 50
+      questions: 3
     paid:
       watchlist: 300
       alerts: 300
+      questions: 50
     # more lines for the list; describing something here does not switch it on
     perks:
       - Supports the development of Pulse
@@ -159,6 +161,8 @@ pulse:
     model: ${PULSE_AI_MODEL:claude-opus-5-6}
     # requests to the model a day (UTC): the ceiling of what a crowd of visitors can cost
     daily-limit: ${PULSE_AI_DAILY_LIMIT:200}
+    # answers to people's questions a day, on top of the explanations (dev.pulse.ask)
+    questions: ${PULSE_AI_QUESTIONS:200}
     # older events are explained by rules: nobody needs the model for last week's pump
     max-age: 24h
     timeout: 30s

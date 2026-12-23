@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import dev.pulse.ask.Answer;
+import dev.pulse.ask.Odds;
 import dev.pulse.alert.AlertFired;
 import dev.pulse.alert.PriceAlert;
 import dev.pulse.setup.SetupTrade;
@@ -41,6 +43,47 @@ final class TelegramFormat {
         }
         return "<b>" + escape(SignalTextRu.title(s)) + "</b>\n"
                 + "<i>" + Presets.labelRu(s.type()) + ", " + CLOCK.format(Instant.ofEpochMilli(s.time())) + " UTC</i>";
+    }
+
+    /** An answer to a question: the line that matters, the words, the numbers, then what to ask next. */
+    static String answer(Answer a, boolean ru) {
+        StringBuilder text = new StringBuilder("<b>").append(escape(a.title())).append("</b>\n");
+        a.text().forEach(line -> text.append('\n').append(escape(line)).append('\n'));
+        if (!a.figures().isEmpty()) {
+            text.append('\n');
+            a.figures().forEach(f -> text.append(escape(f.label())).append(": <b>").append(escape(f.value())).append("</b>")
+                    .append(f.note().isEmpty() ? "" : ", " + escape(f.note())).append('\n'));
+        }
+        if (!a.coins().isEmpty()) {
+            text.append('\n');
+            a.coins().forEach(c -> text.append("<b>").append(escape(Text.base(c.symbol()))).append("</b>  ").append(escape(c.change()))
+                    .append("  ").append(escape(c.price())).append('\n'));
+        }
+        if (a.odds() != null) {
+            text.append('\n').append(odds(a.odds(), ru)).append('\n');
+        }
+        if (!a.next().isEmpty()) {
+            text.append('\n').append(ru ? "Можно спросить ещё:" : "You could also ask:").append('\n');
+            a.next().stream().limit(2).forEach(q -> text.append("<code>").append(escape(q)).append("</code>\n"));
+        }
+        return text.append("\n<i>").append(a.ai() ? ru ? "Текст написал ИИ по этим числам. " : "Worded by AI from these numbers. " : "")
+                .append(ru ? "Не финансовый совет." : "Not financial advice.").append("</i>").toString();
+    }
+
+    private static String odds(Odds o, boolean ru) {
+        String events = String.format(java.util.Locale.US, "%,d", o.events());
+        String en = switch (o.kind()) {
+            case DUMP -> "sharp falls";
+            case VOLUME -> "bursts of trading";
+            default -> "sharp rises";
+        };
+        String rus = switch (o.kind()) {
+            case DUMP -> "резких падений";
+            case VOLUME -> "всплесков торгов";
+            default -> "резких ростов";
+        };
+        return ru ? "Из " + events.replace(',', ' ') + " " + rus + " цена через час ушла дальше туда же в " + o.same() + " случаях из 100."
+                : "Of " + events + " " + en + ", the price had gone further the same way an hour later in " + o.same() + " of 100.";
     }
 
     /** Several signals at once, e.g. during a market-wide move, as one message. */
