@@ -3,6 +3,7 @@
 # containers' CPU and memory meanwhile. Results land in loadtest/results/<scenario>-<time>/.
 #   loadtest/run.sh visitors [k6 -e options...]     e.g. loadtest/run.sh visitors -e VUS=300
 #   loadtest/run.sh burst
+#   loadtest/run.sh pages [-e VISITS=50]
 #   loadtest/run.sh up                              start the stack and wait for it, no k6
 #                                                   (the stack walk in web/e2e-stack uses it)
 #   loadtest/run.sh down                            stop the stack and drop its data
@@ -27,7 +28,7 @@ if [ -d loadtest/.build ]; then
 fi
 compose() { docker compose -p "$project" "${files[@]}" --env-file loadtest/loadtest.env "$@"; }
 
-scenario=${1:?usage: loadtest/run.sh [--local-build] visitors|burst|up|down [k6 options]}
+scenario=${1:?usage: loadtest/run.sh [--local-build] visitors|burst|pages|up|down [k6 options]}
 shift
 if [ "$scenario" = down ]; then
   compose down -v
