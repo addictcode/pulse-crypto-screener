@@ -27,7 +27,7 @@ class PremiumPayment {
     private long telegramChatId;
 
     /** Telegram's id of the charge, also what a refund needs. */
-    @Column(name = "charge_id", nullable = false, unique = true, length = 128)
+    @Column(name = "charge_id", nullable = false, unique = true, length = 512)
     private String chargeId;
 
     @Column(nullable = false)

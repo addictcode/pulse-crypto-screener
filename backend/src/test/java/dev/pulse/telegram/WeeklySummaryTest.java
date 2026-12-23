@@ -38,7 +38,7 @@ class WeeklySummaryTest {
     @Test
     void saysWhatHappenedAndHowToStopIt() {
         String ru = WeeklySummary.format(List.of(pump("WIFUSDT", 86_400_000L, 9.5, -3.04)), true, true);
-        assertThat(ru).contains("Твоя неделя в Pulse", "Самое резкое по твоему избранному", "WIF +9.5% за 5 мин", "через час −3.0%", "/weekly off", "Не финансовый совет");
+        assertThat(ru).contains("Твоя неделя в Pulse", "Самое резкое по твоему избранному", "WIF +9,5% за 5 мин", "через час −3,0%", "/weekly off", "Не финансовый совет");
         String quiet = WeeklySummary.format(List.of(), false, false);
         assertThat(quiet).contains("A quiet week", "/watch WIF makes this about your pairs");
     }

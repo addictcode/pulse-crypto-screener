@@ -73,11 +73,11 @@ final class DailyDigest {
             text.append(ru ? "Ни одного пампа или дампа больше порога." : "No pump or dump above the threshold.").append('\n');
         }
         for (Signal s : moves) {
-            text.append(escape(Text.base(s.symbol()))).append(' ').append(Text.pct(move(s), 1))
+            text.append(escape(Text.base(s.symbol()))).append(' ').append(Text.pct(move(s), 1, ru))
                     .append(ru ? " за 5 мин, " : " in 5 min, ")
                     .append(CLOCK.format(Instant.ofEpochMilli(s.time()))).append(" UTC");
             if (s.ret1h() != null) {
-                text.append(ru ? "; через час " : "; an hour later ").append(Text.pct(s.ret1h(), 1));
+                text.append(ru ? "; через час " : "; an hour later ").append(Text.pct(s.ret1h(), 1, ru));
             } else if (s.time() > now - 3_600_000L) {
                 text.append(ru ? "; час ещё не прошёл" : "; the hour is not up yet");
             }
@@ -89,9 +89,9 @@ final class DailyDigest {
         if (liquidated.total() <= 0) {
             text.append(ru ? "Ни одной в потоке биржи" : "None in the exchange feed");
         } else {
-            text.append(Text.usd(liquidated.total()))
-                    .append(ru ? ": лонги " : ": longs ").append(Text.usd(liquidated.longs()))
-                    .append(ru ? ", шорты " : ", shorts ").append(Text.usd(liquidated.shorts()));
+            text.append(Text.usd(liquidated.total(), ru))
+                    .append(ru ? ": лонги " : ": longs ").append(Text.usd(liquidated.longs(), ru))
+                    .append(ru ? ", шорты " : ", shorts ").append(Text.usd(liquidated.shorts(), ru));
         }
         if (partDay) {
             text.append(ru ? " (с " : " (since ").append(CLOCK.format(Instant.ofEpochMilli(liquidated.since()))).append(" UTC)");
@@ -106,8 +106,8 @@ final class DailyDigest {
             boolean bid = w.side() == BookSide.BID;
             text.append(escape(Text.base(w.symbol()))).append(' ')
                     .append(ru ? (bid ? "покупка " : "продажа ") : (bid ? "bid " : "ask "))
-                    .append(Text.usd(w.size())).append(ru ? " на " : " at ").append(Text.price(w.price()))
-                    .append(" (").append(Text.pct(w.distance(), 2)).append(")\n");
+                    .append(Text.usd(w.size(), ru)).append(ru ? " на " : " at ").append(Text.price(w.price()))
+                    .append(" (").append(Text.pct(w.distance(), 2, ru)).append(")\n");
         }
 
         return text.append('\n').append(ru

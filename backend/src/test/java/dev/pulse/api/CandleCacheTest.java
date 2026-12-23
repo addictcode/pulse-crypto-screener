@@ -1,9 +1,15 @@
 package dev.pulse.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
@@ -51,12 +57,45 @@ class CandleCacheTest {
     }
 
     @Test
+    void aCrowdOnOnePairCostsOneRequest() throws Exception {
+        AtomicInteger requests = new AtomicInteger();
+        try (ExecutorService crowd = Executors.newVirtualThreadPerTaskExecutor()) {
+            List<Future<List<CandleDto>>> answers = new ArrayList<>();
+            for (int i = 0; i < 20; i++) {
+                answers.add(crowd.submit(() -> cache.get("SOLUSDT", "5m", 300, depth -> {
+                    requests.incrementAndGet();
+                    LockSupport.parkNanos(200_000_000);
+                    return candles(depth);
+                })));
+            }
+            for (Future<List<CandleDto>> answer : answers) {
+                assertThat(answer.get()).hasSize(300);
+            }
+        }
+
+        assertThat(requests).hasValue(1);
+    }
+
+    @Test
+    void aFailedLoadIsNotRememberedAndReachesTheCaller() {
+        assertThatThrownBy(() -> cache.get("SOLUSDT", "5m", 300, depth -> {
+            throw new IllegalStateException("no exchange");
+        })).isInstanceOf(IllegalStateException.class).hasMessage("no exchange");
+
+        assertThat(cache.get("SOLUSDT", "5m", 300, this::load)).hasSize(300);
+    }
+
+    @Test
     void minuteCandlesExpireSooner() {
         assertThat(CandleCache.ttl("1m")).isLessThan(CandleCache.ttl("1h"));
     }
 
     private List<CandleDto> load(int depth) {
         loads.add(depth);
+        return candles(depth);
+    }
+
+    private static List<CandleDto> candles(int depth) {
         return IntStream.range(0, depth).mapToObj(i -> new CandleDto(i, 1, 1, 1, 1, 1)).toList();
     }
 }

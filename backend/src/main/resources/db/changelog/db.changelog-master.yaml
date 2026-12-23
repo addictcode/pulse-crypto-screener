@@ -37,3 +37,7 @@ databaseChangeLog:
       file: db/changelog/changes/018-signal-explanation.yaml
   - include:
       file: db/changelog/changes/019-ai-questions.yaml
+  - include:
+      file: db/changelog/changes/020-premium-charge-length.yaml
+  - include:
+      file: db/changelog/changes/021-digest-day.yaml

@@ -4,7 +4,7 @@
 # The trycloudflare.com address changes whenever the tunnel container restarts.
 services:
   tunnel:
-    image: cloudflare/cloudflared:latest
+    image: cloudflare/cloudflared:2026.12.1
     restart: unless-stopped
     command: tunnel --no-autoupdate --url http://web:80
     depends_on:

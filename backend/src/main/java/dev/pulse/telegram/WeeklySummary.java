@@ -48,10 +48,10 @@ final class WeeklySummary {
             text.append(ownPairs ? (ru ? "Самое резкое по твоему избранному:" : "The sharpest moves on your watchlist:")
                     : (ru ? "Самое резкое на всём рынке:" : "The sharpest moves on the whole market:")).append('\n');
             for (Signal s : moves) {
-                text.append(escape(Text.base(s.symbol()))).append(' ').append(Text.pct(DailyDigest.move(s), 1))
+                text.append(escape(Text.base(s.symbol()))).append(' ').append(Text.pct(DailyDigest.move(s), 1, ru))
                         .append(ru ? " за 5 мин, " : " in 5 min, ").append((ru ? RU : EN).format(Instant.ofEpochMilli(s.time()))).append(" UTC");
                 if (s.ret1h() != null) {
-                    text.append(ru ? "; через час " : "; an hour later ").append(Text.pct(s.ret1h(), 1));
+                    text.append(ru ? "; через час " : "; an hour later ").append(Text.pct(s.ret1h(), 1, ru));
                 }
                 text.append('\n');
             }

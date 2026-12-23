@@ -1,0 +1,12 @@
+databaseChangeLog:
+  - changeSet:
+      id: 020-premium-charge-length
+      author: pulse
+      comment: >
+        Telegram gives no upper length for telegram_payment_charge_id, and a payment that does not
+        fit the column would be taken and never recorded. PostgreSQL widens a varchar in place.
+      changes:
+        - modifyDataType:
+            tableName: premium_payment
+            columnName: charge_id
+            newDataType: varchar(512)

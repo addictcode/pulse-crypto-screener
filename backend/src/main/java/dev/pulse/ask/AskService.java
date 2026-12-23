@@ -135,7 +135,7 @@ public class AskService {
             return Optional.empty();
         }
         try {
-            if (!limits.take(asker.who(), asker.limit(), now) || !limits.takeFromAll(config.questions(), now)) {
+            if (!allowed(asker, now)) {
                 return Optional.empty();
             }
             String given = facts.forModel();
@@ -153,6 +153,22 @@ public class AskService {
         } finally {
             slots.release();
         }
+    }
+
+    /** Takes the question from both budgets, or from neither. */
+    private boolean allowed(Asker asker, Instant now) {
+        if (!limits.take(asker.who(), asker.limit(), now)) {
+            return false;
+        }
+        boolean allowed = false;
+        try {
+            allowed = limits.takeFromAll(config.questions(), now);
+        } finally {
+            if (!allowed) {
+                limits.giveBack(asker.who(), now);
+            }
+        }
+        return allowed;
     }
 
     /** Old numbers must not be told as news. */

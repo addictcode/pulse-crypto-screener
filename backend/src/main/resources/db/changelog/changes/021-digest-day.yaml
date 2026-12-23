@@ -1,0 +1,12 @@
+databaseChangeLog:
+  - changeSet:
+      id: 021-digest-day
+      author: pulse
+      comment: >
+        The days whose digest has gone to the Telegram channel, so a restart inside the digest's
+        hour does not post it a second time.
+      changes:
+        - createTable:
+            tableName: digest_day
+            columns:
+              - column: { name: day, type: date, constraints: { primaryKey: true, primaryKeyName: pk_digest_day } }

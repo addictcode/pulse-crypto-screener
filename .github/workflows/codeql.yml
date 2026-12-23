@@ -1,0 +1,56 @@
+name: codeql
+
+# GitHub's own code scanning: injections, unsafe parsing, leaked data. Findings are in
+# Security -> Code scanning; new ones also show in the pull request.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    # new rules reach code nobody has touched
+    - cron: '23 4 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: java-kotlin
+            build-mode: manual
+          - language: javascript-typescript
+            build-mode: none
+          - language: python
+            build-mode: none
+          - language: actions
+            build-mode: none
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        if: matrix.language == 'java-kotlin'
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+      # CodeQL watches the compiler, so it has to run: no daemon and nothing from a cache
+      - if: matrix.language == 'java-kotlin'
+        working-directory: backend
+        run: ./gradlew --no-daemon --no-build-cache --rerun-tasks compileJava
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}

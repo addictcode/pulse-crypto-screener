@@ -3,6 +3,7 @@ package dev.pulse.alert;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -26,7 +27,7 @@ public class AlertWatcher {
     private final ApplicationEventPublisher events;
 
     @Scheduled(fixedRate = 2_000, initialDelay = 5_000)
-    void check() {
+    synchronized void check() {
         List<AlertFired> fired = new ArrayList<>();
         for (PriceAlert alert : alerts.waiting()) {
             Double price = market.price(alert.symbol());
@@ -37,8 +38,17 @@ public class AlertWatcher {
         if (fired.isEmpty()) {
             return;
         }
-        alerts.markFired(fired.stream().map(f -> f.alert().id()).toList(), Instant.now());
-        fired.forEach(events::publishEvent);
-        log.info("Alerts: {} fired", fired.size());
+        Set<Long> marked = alerts.markFired(fired.stream().map(f -> f.alert().id()).toList(), Instant.now());
+        fired.stream().filter(f -> marked.contains(f.alert().id())).forEach(this::announce);
+        log.info("Alerts: {} fired", marked.size());
+    }
+
+    /** An alert is marked by now and will not be looked at again, so one failing must not stop the others. */
+    private void announce(AlertFired fired) {
+        try {
+            events.publishEvent(fired);
+        } catch (RuntimeException e) {
+            log.warn("Alerts: number {} could not be delivered: {}", fired.alert().id(), e.toString());
+        }
     }
 }

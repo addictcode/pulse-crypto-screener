@@ -2,12 +2,18 @@ package dev.pulse.alert;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentSkipListMap;
 
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import lombok.RequiredArgsConstructor;
 
@@ -20,17 +26,17 @@ import lombok.RequiredArgsConstructor;
 public class AlertService {
 
     private final PriceAlertRepository repository;
-    private volatile List<PriceAlert> waiting = List.of();
+    private final Map<Long, PriceAlert> waiting = new ConcurrentSkipListMap<>();
 
     @EventListener(ApplicationReadyEvent.class)
     @Transactional(readOnly = true)
     public void load() {
-        refresh();
+        repository.findByFiredAtIsNull().stream().map(PriceAlertEntity::toAlert).forEach(a -> waiting.put(a.id(), a));
     }
 
     /** Every alert that has not fired yet, across all users. */
     public List<PriceAlert> waiting() {
-        return waiting;
+        return List.copyOf(waiting.values());
     }
 
     @Transactional(readOnly = true)
@@ -62,7 +68,7 @@ public class AlertService {
             throw new AlertRejected(AlertRejected.Reason.DUPLICATE, "There is already an alert at that price.");
         }
         PriceAlert created = repository.save(PriceAlertEntity.of(userId, symbol, level, level > price)).toAlert();
-        refresh();
+        afterCommit(() -> waiting.put(created.id(), created));
         return created;
     }
 
@@ -70,8 +76,10 @@ public class AlertService {
     @Transactional
     public boolean remove(long userId, long id) {
         var found = repository.findByIdAndUserIdAndFiredAtIsNull(id, userId);
-        found.ifPresent(repository::delete);
-        refresh();
+        found.ifPresent(alert -> {
+            repository.delete(alert);
+            afterCommit(() -> waiting.remove(id));
+        });
         return found.isPresent();
     }
 
@@ -80,19 +88,35 @@ public class AlertService {
     public int removeFor(long userId, String symbol) {
         List<PriceAlertEntity> found = repository.findByUserIdAndSymbolAndFiredAtIsNull(userId, symbol);
         repository.deleteAll(found);
-        refresh();
+        afterCommit(() -> found.forEach(alert -> waiting.remove(alert.getId())));
         return found.size();
     }
 
+    /** @return the alerts marked now: without those removed or already fired in the meantime */
     @Transactional
-    public void markFired(Collection<Long> ids, Instant at) {
-        repository.findAllById(ids).forEach(alert -> alert.fire(at));
-        refresh();
+    public Set<Long> markFired(Collection<Long> ids, Instant at) {
+        Set<Long> marked = new HashSet<>();
+        for (PriceAlertEntity alert : repository.findAllById(ids)) {
+            if (alert.getFiredAt() == null) {
+                alert.fire(at);
+                marked.add(alert.getId());
+            }
+        }
+        afterCommit(() -> ids.forEach(waiting::remove));
+        return marked;
     }
 
-    private void refresh() {
-        // inside the transaction: flush first so the query sees what was just changed
-        repository.flush();
-        waiting = repository.findByFiredAtIsNull().stream().map(PriceAlertEntity::toAlert).toList();
+    /**
+     * The list in memory follows the database one change at a time, and only once the change is
+     * committed. Reading the whole list again inside the transaction would miss what others are
+     * saving at the same moment, and an alert missing from it never fires.
+     */
+    private static void afterCommit(Runnable change) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                change.run();
+            }
+        });
     }
 }

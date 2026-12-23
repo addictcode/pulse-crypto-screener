@@ -10,7 +10,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
-import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import dev.pulse.config.ClientAddress;
@@ -32,8 +31,6 @@ import tools.jackson.databind.json.JsonMapper;
 @RequiredArgsConstructor
 public class MarketSocketHandler extends TextWebSocketHandler {
 
-    private static final int SEND_TIME_LIMIT_MS = 5_000;
-    private static final int BUFFER_LIMIT_BYTES = 4 * 1024 * 1024;
     private static final String ADDRESS = "pulse.address";
 
     private final MarketStore store;
@@ -42,7 +39,7 @@ public class MarketSocketHandler extends TextWebSocketHandler {
     private final ObjectProvider<TapeDetector> tape;
     private final JsonMapper mapper;
     private final PulseProperties properties;
-    private final Map<String, WebSocketSession> sessions = new ConcurrentHashMap<>();
+    private final Map<String, StreamClient> clients = new ConcurrentHashMap<>();
     private final Map<String, Integer> perAddress = new ConcurrentHashMap<>();
 
     @Override
@@ -56,24 +53,27 @@ public class MarketSocketHandler extends TextWebSocketHandler {
             return;
         }
         session.getAttributes().put(ADDRESS, address);
-        // the decorator serializes concurrent sends and closes clients that fall too far behind
-        WebSocketSession safe = new ConcurrentWebSocketSessionDecorator(session, SEND_TIME_LIMIT_MS, BUFFER_LIMIT_BYTES);
-        sessions.put(session.getId(), safe);
+        StreamClient client = new StreamClient(session, () -> clients.remove(session.getId()));
+        clients.put(session.getId(), client);
+        client.start();
         long now = System.currentTimeMillis();
-        send(safe, new StreamMessage.Snapshot(now, store.snapshot(now), store.recentLiquidations(50)));
-        send(safe, new StreamMessage.Sparklines(store.sparklines(24)));
+        send(client, new StreamMessage.Snapshot(now, store.snapshot(now), store.recentLiquidations(50)));
+        send(client, new StreamMessage.Sparklines(store.sparklines(24)));
         DensityScanner.DensityState walls = density.latest();
-        send(safe, new StreamMessage.Walls(walls.ts(), walls.walls(), walls.coverage()));
-        send(safe, new StreamMessage.Signals(signals.recent(30)));
+        send(client, new StreamMessage.Walls(walls.ts(), walls.walls(), walls.coverage()));
+        send(client, new StreamMessage.Signals(signals.recent(30)));
         TapeDetector detector = tape.getIfAvailable();
         if (detector != null) {
-            send(safe, new StreamMessage.Tape(detector.recent(80)));
+            send(client, new StreamMessage.Tape(detector.recent(80)));
         }
     }
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
-        sessions.remove(session.getId());
+        StreamClient client = clients.get(session.getId());
+        if (client != null) {
+            client.stop();
+        }
         // the attribute goes with the first release, so a session is never counted out twice
         release((String) session.getAttributes().remove(ADDRESS));
     }
@@ -81,7 +81,7 @@ public class MarketSocketHandler extends TextWebSocketHandler {
     /** Counts the client in if there is room for it, overall and from its address. */
     boolean admit(String address) {
         PulseProperties.Limits limits = properties.limits();
-        if (sessions.size() >= limits.streamClients()) {
+        if (clients.size() >= limits.streamClients()) {
             return false;
         }
         boolean[] admitted = {false};
@@ -103,29 +103,18 @@ public class MarketSocketHandler extends TextWebSocketHandler {
     }
 
     public boolean hasClients() {
-        return !sessions.isEmpty();
+        return !clients.isEmpty();
     }
 
     public void broadcast(StreamMessage message) {
-        if (sessions.isEmpty()) {
+        if (clients.isEmpty()) {
             return;
         }
         TextMessage text = new TextMessage(mapper.writeValueAsString(message));
-        sessions.values().forEach(s -> send(s, text));
+        clients.values().forEach(client -> client.send(text));
     }
 
-    private void send(WebSocketSession session, StreamMessage message) {
-        send(session, new TextMessage(mapper.writeValueAsString(message)));
-    }
-
-    private void send(WebSocketSession session, TextMessage text) {
-        try {
-            if (session.isOpen()) {
-                session.sendMessage(text);
-            }
-        } catch (IOException | IllegalStateException e) {
-            log.debug("dropping client {}: {}", session.getId(), e.getMessage());
-            sessions.remove(session.getId());
-        }
+    private void send(StreamClient client, StreamMessage message) {
+        client.send(new TextMessage(mapper.writeValueAsString(message)));
     }
 }

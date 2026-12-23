@@ -21,7 +21,7 @@ export function address() {
   return `198.${18 + (n >> 16) % 2}.${(n >> 8) & 255}.${n & 255}`;
 }
 
-function params(ip, tag) {
+export function params(ip, tag) {
   return { headers: { 'X-Forwarded-For': ip, Origin: ORIGIN }, tags: { name: tag } };
 }
 
@@ -33,8 +33,8 @@ export function get(ip, path, tag) {
 }
 
 /** The page and the scripts and styles it links, as a browser with an empty cache would. */
-export function page(ip, path) {
-  const res = get(ip, path, `page ${path}`);
+export function page(ip, path, tag) {
+  const res = get(ip, path, tag || `page ${path}`);
   const assets = [...new Set((res.body || '').match(/\/assets\/[^"' )]+/g) || [])];
   if (assets.length) {
     http.batch(assets.map((a) => ['GET', `${BASE}${a}`, null, params(ip, 'asset')]));

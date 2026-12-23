@@ -25,22 +25,34 @@ final class CandleCache {
     }
 
     private final Map<String, Entry> entries = new ConcurrentHashMap<>();
+    private final SharedLoads<Entry> loads = new SharedLoads<>();
 
     /** @param load fetches the given number of the latest candles from the exchange */
     List<CandleDto> get(String symbol, String interval, int limit, IntFunction<List<CandleDto>> load) {
         int depth = depth(limit);
         String key = symbol + ":" + interval + ":" + depth;
-        long now = System.currentTimeMillis();
-        Entry cached = entries.get(key);
-        if (cached == null || now - cached.storedAt() >= ttl(interval).toMillis()) {
-            if (entries.size() >= MAX_ENTRIES) {
-                entries.clear(); // crude but bounded
-            }
-            cached = new Entry(now, load.apply(depth));
-            entries.put(key, cached);
+        Entry cached = fresh(key, interval);
+        if (cached == null) {
+            cached = loads.get(key, () -> {
+                Entry justLoaded = fresh(key, interval); // by the request that finished right before this one
+                if (justLoaded != null) {
+                    return justLoaded;
+                }
+                Entry loaded = new Entry(System.currentTimeMillis(), load.apply(depth));
+                if (entries.size() >= MAX_ENTRIES) {
+                    entries.clear(); // crude but bounded
+                }
+                entries.put(key, loaded);
+                return loaded;
+            });
         }
         List<CandleDto> candles = cached.candles();
         return candles.subList(Math.max(0, candles.size() - limit), candles.size());
+    }
+
+    private Entry fresh(String key, String interval) {
+        Entry cached = entries.get(key);
+        return cached != null && System.currentTimeMillis() - cached.storedAt() < ttl(interval).toMillis() ? cached : null;
     }
 
     static int depth(int limit) {

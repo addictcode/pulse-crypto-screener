@@ -118,15 +118,14 @@ public class PageService {
             fact(text, ru ? "Самая высокая цена" : "Highest price", Text.price(m.high24h()), "");
             fact(text, ru ? "Самая низкая цена" : "Lowest price", Text.price(m.low24h()), "");
         }
-        fact(text, ru ? "Оборот" : "Volume", Text.usd(m.vol24h()), ru ? "сколько денег прошло через торги" : "how much money changed hands");
+        fact(text, ru ? "Оборот" : "Volume", Text.usd(m.vol24h(), ru), ru ? "сколько денег прошло через торги" : "how much money changed hands");
         if (m.oi() != null) {
-            fact(text, ru ? "Открытый интерес" : "Open interest", Text.usd(m.oi()), ru ? "сумма всех открытых позиций" : "the sum of all open positions");
+            fact(text, ru ? "Открытый интерес" : "Open interest", Text.usd(m.oi(), ru), ru ? "сумма всех открытых позиций" : "the sum of all open positions");
         }
         if (m.funding() != null) {
             String who = m.funding() > 0 ? ru ? "платят те, кто ставит на рост" : "paid by those betting on a rise"
                     : m.funding() < 0 ? ru ? "платят те, кто ставит на падение" : "paid by those betting on a fall" : "";
-            String rate = Text.pct(m.funding(), 4);
-            fact(text, ru ? "Фандинг" : "Funding", ru ? rate.replace('.', ',') : rate, who);
+            fact(text, ru ? "Фандинг" : "Funding", Text.pct(m.funding(), 4, ru), who);
         }
         return text.append("</dl></section>\n").toString();
     }
@@ -208,7 +207,7 @@ public class PageService {
         for (SymbolMetrics m : rows) {
             body.append("<tr><td>").append(Html.coin(m.symbol(), ru)).append("</td><td>").append(Text.price(m.price())).append("</td><td>")
                     .append(funding ? Html.change(m.funding(), 4, ru) : Html.change(m.ch24h(), 2, ru)).append("</td><td>")
-                    .append(Text.usd(m.vol24h())).append("</td></tr>\n");
+                    .append(Text.usd(m.vol24h(), ru)).append("</td></tr>\n");
         }
         body.append("</tbody></table>\n");
         if (rows.isEmpty()) {
@@ -219,8 +218,8 @@ public class PageService {
     private void liquidations(StringBuilder body, long now, boolean ru) {
         LiquidationTally.Totals day = market.liquidatedSince(now - DAY_MS);
         long hours = Math.max(1, Math.round((now - Math.max(day.since(), now - DAY_MS)) / 3_600_000.0));
-        body.append("<dl class=\"si-totals\"><div><dt>").append(ru ? "Ставили на рост" : "Bet on a rise").append("</dt><dd class=\"down\">").append(Text.usd(day.longs()))
-                .append("</dd></div><div><dt>").append(ru ? "Ставили на падение" : "Bet on a fall").append("</dt><dd class=\"up\">").append(Text.usd(day.shorts()))
+        body.append("<dl class=\"si-totals\"><div><dt>").append(ru ? "Ставили на рост" : "Bet on a rise").append("</dt><dd class=\"down\">").append(Text.usd(day.longs(), ru))
+                .append("</dd></div><div><dt>").append(ru ? "Ставили на падение" : "Bet on a fall").append("</dt><dd class=\"up\">").append(Text.usd(day.shorts(), ru))
                 .append("</dd></div><div><dt>").append(ru ? "За сколько часов" : "Hours counted").append("</dt><dd>").append(hours).append("</dd></div></dl>\n");
         List<Liquidation> largest = market.recentLiquidations(LIQUIDATIONS_SEEN).stream()
                 .sorted(Comparator.comparingDouble((Liquidation l) -> -l.price() * l.quantity())).limit(ROWS).toList();
@@ -228,7 +227,7 @@ public class PageService {
                 .append("</th><th>").append(ru ? "Ставка" : "Bet").append("</th><th>").append(ru ? "Время, UTC" : "Time, UTC").append("</th></tr></thead><tbody>\n");
         for (Liquidation l : largest) {
             boolean lng = l.side() == PositionSide.LONG;
-            body.append("<tr><td>").append(Html.coin(l.symbol(), ru)).append("</td><td>").append(Text.usd(l.price() * l.quantity())).append("</td><td class=\"")
+            body.append("<tr><td>").append(Html.coin(l.symbol(), ru)).append("</td><td>").append(Text.usd(l.price() * l.quantity(), ru)).append("</td><td class=\"")
                     .append(lng ? "down" : "up").append("\">").append(lng ? ru ? "на рост" : "rise" : ru ? "на падение" : "fall").append("</td><td>")
                     .append(Instant.ofEpochMilli(l.time()).toString(), 11, 16).append("</td></tr>\n");
         }

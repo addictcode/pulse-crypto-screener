@@ -465,13 +465,11 @@ final class RuleAnswers {
     }
 
     private String num(double v, int digits) {
-        String text = Text.num(v, digits);
-        return ru ? text.replace('.', ',') : text;
+        return Text.num(v, digits, ru);
     }
 
     private String signed(double v, int digits) {
-        String text = Text.pct(v, digits);
-        return ru ? text.replace('.', ',') : text;
+        return Text.pct(v, digits, ru);
     }
 
     private String abs(double v, int digits) {
@@ -479,10 +477,7 @@ final class RuleAnswers {
     }
 
     private String usd(double v) {
-        if (!ru) {
-            return Text.usd(v);
-        }
-        return v >= 1e9 ? "$" + num(v / 1e9, 2) + " млрд" : v >= 1e6 ? "$" + num(v / 1e6, 1) + " млн" : v >= 1e3 ? "$" + Math.round(v / 1e3) + " тыс." : "$" + Math.round(v);
+        return Text.usd(v, ru);
     }
 
     private String ago(long time, long now) {

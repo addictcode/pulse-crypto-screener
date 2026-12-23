@@ -40,6 +40,7 @@ public class PositioningController {
     private final List<ExchangeAdapter> exchanges;
     private final MarketStore store;
     private final Map<String, Entry> cache = new ConcurrentHashMap<>();
+    private final SharedLoads<Entry> loads = new SharedLoads<>();
 
     @GetMapping
     public Positioning positioning(@RequestParam String symbol,
@@ -56,16 +57,27 @@ public class PositioningController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "no exchange connected"));
         // always the full depth, cut afterwards: otherwise every limit would be its own five requests
         String key = symbol + ":" + period;
-        long now = System.currentTimeMillis();
-        Entry cached = cache.get(key);
-        if (cached == null || now - cached.storedAt() >= TTL_MS) {
-            if (cache.size() >= MAX_ENTRIES) {
-                cache.clear(); // crude but bounded, like the candle cache
-            }
-            cached = new Entry(now, exchange.positioning(symbol, period, DEPTH));
-            cache.put(key, cached);
+        Entry cached = fresh(key);
+        if (cached == null) {
+            cached = loads.get(key, () -> {
+                Entry justLoaded = fresh(key); // by the request that finished right before this one
+                if (justLoaded != null) {
+                    return justLoaded;
+                }
+                Entry loaded = new Entry(System.currentTimeMillis(), exchange.positioning(symbol, period, DEPTH));
+                if (cache.size() >= MAX_ENTRIES) {
+                    cache.clear(); // crude but bounded, like the candle cache
+                }
+                cache.put(key, loaded);
+                return loaded;
+            });
         }
         return latest(cached.value(), limit);
+    }
+
+    private Entry fresh(String key) {
+        Entry cached = cache.get(key);
+        return cached != null && System.currentTimeMillis() - cached.storedAt() < TTL_MS ? cached : null;
     }
 
     static Positioning latest(Positioning p, int limit) {

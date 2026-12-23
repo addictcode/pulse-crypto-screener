@@ -19,10 +19,16 @@ compose() {
   fi
 }
 
-if [ -z "$(compose ps -q postgres 2>/dev/null)" ]; then
-  # before the first start there is nothing to keep, and a deploy must not stop on that
-  echo "postgres is not running, nothing to back up"
-  exit 0
+if [ -z "$(compose ps -q --status running postgres)" ]; then
+  # before the first start there is no volume and nothing to keep, and a deploy must not stop on
+  # that; a database that is there but does not run is another matter: no dump, no deploy
+  project=$(compose config | sed -n 's/^name: //p')
+  if [ -z "$(docker volume ls -q --filter "name=^${project}_db\$")" ]; then
+    echo "no database yet, nothing to back up"
+    exit 0
+  fi
+  echo "there is a database but postgres is not running, NOT backed up; start it: docker compose -f compose.prod.yaml up -d postgres" >&2
+  exit 1
 fi
 
 mkdir -p "$dir"

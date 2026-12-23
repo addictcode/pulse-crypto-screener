@@ -1,6 +1,7 @@
 package dev.pulse.exchange.binance;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.locks.LockSupport;
@@ -35,6 +36,8 @@ final class BinanceRestClient {
     private static final int INTERACTIVE_REQUESTS_PER_SECOND = 5;
     private static final String USED_WEIGHT_HEADER = "X-MBX-USED-WEIGHT-1M";
     private static final Duration DEFAULT_BACKOFF = Duration.ofSeconds(60);
+    /** A visitor waits this long at most for a pause to end; a ban lasts minutes to days. */
+    private static final Duration INTERACTIVE_PATIENCE = Duration.ofSeconds(10);
 
     private final RestClient http;
     private final BinanceParser parser;
@@ -135,6 +138,9 @@ final class BinanceRestClient {
      * a concatenated URI would create one tag per symbol.
      */
     private JsonNode get(RateLimiter lane, String uriTemplate, Object... variables) {
+        if (lane == interactive && pausedUntil - System.currentTimeMillis() > INTERACTIVE_PATIENCE.toMillis()) {
+            throw new IllegalStateException("Binance requests are paused until " + Instant.ofEpochMilli(pausedUntil));
+        }
         lane.acquire();
         waitWhilePaused();
         try {

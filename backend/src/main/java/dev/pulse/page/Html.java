@@ -39,8 +39,7 @@ final class Html {
         if (pct == null) {
             return "<span class=\"flat\">–</span>";
         }
-        String text = Text.pct(pct, digits);
-        return "<span class=\"" + (pct > 0 ? "up" : pct < 0 ? "down" : "flat") + "\">" + (ru ? text.replace('.', ',') : text) + "</span>";
+        return "<span class=\"" + (pct > 0 ? "up" : pct < 0 ? "down" : "flat") + "\">" + Text.pct(pct, digits, ru) + "</span>";
     }
 
     /** The head of a page: what a search engine and a link preview read. */

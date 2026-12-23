@@ -15,19 +15,17 @@ if [ -z "$dump" ] || [ ! -f "$dump" ]; then
   exit 1
 fi
 counts="$dump.counts"
+# the same PostgreSQL as the live one
+image=$(sed -n 's/^ *image: *\(postgres:.*\)/\1/p' "$(dirname "$0")/../compose.prod.yaml")
 name=pulse-restore-check-$$
 trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
 
 echo "restoring $dump ($(du -h "$dump" | cut -f1)) into a throwaway container"
-docker run -d --rm --name "$name" -e POSTGRES_PASSWORD=check -e POSTGRES_USER=pulse -e POSTGRES_DB=pulse postgres:17-alpine >/dev/null
-for _ in $(seq 1 60); do
-  docker exec "$name" pg_isready -U pulse -d pulse -q 2>/dev/null && break
-  sleep 1
-done
-# the image's init restarts the server once; wait for the real one
-sleep 2
-for _ in $(seq 1 30); do
-  docker exec "$name" psql -U pulse -d pulse -c 'select 1' >/dev/null 2>&1 && break
+docker run -d --rm --name "$name" -e POSTGRES_PASSWORD=check -e POSTGRES_USER=pulse -e POSTGRES_DB=pulse "$image" >/dev/null
+# over TCP: while the image sets itself up it runs a temporary server that listens on the socket
+# only, and a restore into that one is cut off when it stops
+for _ in $(seq 1 90); do
+  docker exec "$name" pg_isready -h 127.0.0.1 -U pulse -d pulse -q 2>/dev/null && break
   sleep 1
 done
 docker exec -i "$name" pg_restore -U pulse -d pulse --no-owner --no-privileges --exit-on-error < "$dump"

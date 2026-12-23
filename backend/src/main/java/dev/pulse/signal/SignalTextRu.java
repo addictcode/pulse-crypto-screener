@@ -1,6 +1,5 @@
 package dev.pulse.signal;
 
-import java.util.Locale;
 
 /**
  * The headline of a signal in Russian. The backend writes titles in English; this rebuilds the
@@ -24,7 +23,7 @@ public final class SignalTextRu {
             case FUNDING -> up ? sym + ": фандинг +" + v(s, 3) + "%, лонги платят шортам"
                     : down ? sym + ": фандинг −" + v(s, 3) + "%, шорты платят лонгам"
                     : sym + ": фандинг " + v(s, 3) + "% от нуля";
-            case LIQUIDATIONS -> sym + ": " + Text.usd(s.value()) + " " + (down ? "лонгов" : up ? "шортов" : "позиций") + " ликвидировано за 5 минут";
+            case LIQUIDATIONS -> sym + ": " + Text.usd(s.value(), true) + " " + (down ? "лонгов" : up ? "шортов" : "позиций") + " ликвидировано за 5 минут";
             case WALL -> up ? sym + " в " + v(s, 2) + "% над стеной на покупку"
                     : down ? sym + " в " + v(s, 2) + "% под стеной на продажу"
                     : sym + " в " + v(s, 2) + "% от стены";
@@ -32,6 +31,6 @@ public final class SignalTextRu {
     }
 
     private static String v(Signal s, int digits) {
-        return String.format(Locale.ROOT, "%." + digits + "f", s.value()).replace('.', ',');
+        return Text.num(s.value(), digits, true);
     }
 }

@@ -66,8 +66,8 @@ final class RuleExplainer {
         if (s.ret1h() == null) {
             return "";
         }
-        String change = Text.pct(s.ret1h(), 2);
-        return ru ? String.format(Locale.ROOT, " Через час после события цена изменилась на %s.", change.replace('.', ','))
+        String change = Text.pct(s.ret1h(), 2, ru);
+        return ru ? String.format(Locale.ROOT, " Через час после события цена изменилась на %s.", change)
                 : String.format(Locale.ROOT, " An hour after it the price had changed by %s.", change);
     }
 }

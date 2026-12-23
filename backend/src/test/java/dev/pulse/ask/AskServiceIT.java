@@ -123,6 +123,17 @@ class AskServiceIT {
     }
 
     @Test
+    void aPersonKeepsTheirShareWhenEverybodysIsUsedUp() {
+        AskService service = service(0);
+
+        Answer a = service.ask("что с INIT?", null, true, someone, true);
+
+        assertThat(a.ai()).isFalse();
+        assertThat(a.left()).as("nothing was answered, nothing is taken").isEqualTo(3);
+        assertThat(requests).hasValue(0);
+    }
+
+    @Test
     void theFutureNeverReachesTheModel() {
         AskService service = service(10);
         for (String q : List.of("вырастет ли INIT?", "should I buy INIT", "поддержка INIT", "сообщи, если INIT упадёт на 5%", "что с NOPE?")) {
