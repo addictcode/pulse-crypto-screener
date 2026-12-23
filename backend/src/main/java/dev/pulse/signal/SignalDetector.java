@@ -106,14 +106,25 @@ public class SignalDetector {
             if (fired >= MAX_PER_SCAN) {
                 break;
             }
-            if (cooldowns.admit(candidate)) {
+            if (cooldowns.allows(candidate)) {
+                // without the database this throws, and the signal is still due on the next scan
                 Signal stored = history.record(candidate);
-                events.publishEvent(new SignalFired(stored));
+                cooldowns.record(candidate);
+                announce(stored);
                 fired++;
             }
         }
         if (fired > 0) {
             log.debug("Signals: {} fired out of {} candidates", fired, candidates.size());
+        }
+    }
+
+    /** The signal is stored by now: a listener that fails must not take the rest of the scan with it. */
+    private void announce(Signal stored) {
+        try {
+            events.publishEvent(new SignalFired(stored));
+        } catch (RuntimeException e) {
+            log.warn("Signals: {} {} could not be delivered: {}", stored.symbol(), stored.type(), e.toString());
         }
     }
 

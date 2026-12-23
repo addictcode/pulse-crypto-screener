@@ -49,15 +49,20 @@ final class Cooldowns {
 
     /** Records the signal and returns true if it should fire. */
     boolean admit(Signal signal) {
-        Last previous = last.get(key(signal));
-        boolean fresh = previous == null
-                || signal.time() - previous.time() >= signal.type().cooldown().toMillis()
-                || signal.type().escalates(signal.value(), previous.value(), escalation);
-        if (!fresh || overBudget(signal)) {
+        if (!allows(signal)) {
             return false;
         }
         record(signal);
         return true;
+    }
+
+    /** Whether the signal should fire. It starts no cooldown until {@link #record} is told that it did. */
+    boolean allows(Signal signal) {
+        Last previous = last.get(key(signal));
+        boolean fresh = previous == null
+                || signal.time() - previous.time() >= signal.type().cooldown().toMillis()
+                || signal.type().escalates(signal.value(), previous.value(), escalation);
+        return fresh && !overBudget(signal);
     }
 
     private boolean overBudget(Signal signal) {
@@ -72,7 +77,7 @@ final class Cooldowns {
         return times.size() >= PER_SYMBOL_PER_HOUR;
     }
 
-    private void record(Signal signal) {
+    void record(Signal signal) {
         last.put(key(signal), new Last(signal.time(), signal.value()));
         firedBySymbol.computeIfAbsent(signal.symbol(), s -> new ArrayDeque<>()).addLast(signal.time());
     }
