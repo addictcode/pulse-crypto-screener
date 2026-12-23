@@ -6,7 +6,7 @@ TikTok. Личный проект студента БГУИР (владелец 
 продвижение через TikTok, позже — монетизация через Telegram Stars.
 
 Этот файл - входная точка для новой сессии Claude Code. Дальше: **`docs/STATUS.md`** (что сделано и что
-осталось), текущий план `docs/PLAN-8.md`, коротко о проекте `README.md`, подробности каждой части
+осталось), текущий план `docs/PLAN-9.md`, коротко о проекте `README.md`, подробности каждой части
 `docs/REFERENCE.md`. Решения о сервере, деньгах и запуске: `docs/SERVER.md`, `docs/BUSINESS.md`,
 `docs/LAUNCH.md`. Старые планы 1-7 лежат в `docs/archive/`: галочки там местами не проставлены, верить STATUS.
 
@@ -36,7 +36,7 @@ TikTok. Личный проект студента БГУИР (владелец 
 | Путь | Что |
 |---|---|
 | `backend/` | Java 25, Spring Boot 4, Gradle (Groovy), PostgreSQL + Liquibase, Lombok, constructor injection |
-| `web/` | TypeScript + Vite без фреймворка: лендинг `/`, лента `/feed/`, монеты `/coin/BTC/`, вопросы `/ask/`, терминал `/app/`, статистика `/record/`, игра `/play/`, `/top/`, `/learn/`, `/premium/`, `/status/`; Lightweight Charts; EN/RU (`locale-ru.ts`, тест ловит непереведённое) |
+| `web/` | TypeScript + Vite без фреймворка: лендинг `/`, лента `/feed/`, монеты `/coin/BTC/`, вопросы `/ask/`, терминал `/app/`, статистика `/record/`, игра `/play/`, `/top/`, `/learn/`, `/premium/`, `/privacy/`, `/status/`; Lightweight Charts; EN/RU (`locale-ru.ts`, тест ловит непереведённое) |
 | `web/src/lite/` | сборка без сервера (`VITE_STANDALONE=1`, демо на GitHub Pages): копия серверных расчётов — меняешь их на Java, меняй и здесь; расхождение ловит `parity.json` (`ParityTest` пишет, `parity.test.ts` сверяет) |
 | `video/` | ролики на Remotion: 9 шаблонов + серия «Я проверил 60 329 сигналов», RU/EN; `video/README.md` |
 | `research/` | исследование сигналов на архиве Binance: направления не предсказывают (`signals-2026-10.md`), но час после PUMP/DUMP/VOLUME/OI живее обычного (`oi-funding-2026-11.md`) |
