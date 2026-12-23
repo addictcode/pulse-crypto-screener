@@ -15,11 +15,13 @@ import dev.pulse.market.MarketStore;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Chart history. The live part of the chart comes from the market stream,
  * this endpoint only fills in the past.
  */
+@Slf4j
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
@@ -44,7 +46,13 @@ public class CandleController {
         }
         ExchangeAdapter exchange = exchanges.stream().findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "no exchange connected"));
-        return cache.get(symbol, interval, limit,
-                depth -> exchange.candles(symbol, interval, depth).stream().map(CandleDto::from).toList());
+        try {
+            return cache.get(symbol, interval, limit,
+                    depth -> exchange.candles(symbol, interval, depth).stream().map(CandleDto::from).toList());
+        } catch (RuntimeException e) {
+            // the exchange is down, slow or has asked for a pause: not a fault of this server worth a stack trace each
+            log.debug("candles of {} {} failed: {}", symbol, interval, e.toString());
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "the exchange is not answering");
+        }
     }
 }

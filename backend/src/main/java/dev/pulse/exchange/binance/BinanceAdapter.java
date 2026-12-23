@@ -53,6 +53,7 @@ public class BinanceAdapter implements ExchangeAdapter {
     private final List<BinanceStreamConnection> connections = new CopyOnWriteArrayList<>();
     private final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
     private final AtomicInteger historyLoaded = new AtomicInteger();
+    private final AtomicInteger openInterestPending = new AtomicInteger();
 
     private volatile List<Instrument> instruments = List.of();
     private volatile Map<String, Integer> fundingHours = Map.of();
@@ -170,13 +171,20 @@ public class BinanceAdapter implements ExchangeAdapter {
      */
     @Scheduled(fixedDelayString = "${pulse.binance.open-interest-poll}", initialDelayString = "${pulse.binance.open-interest-poll}")
     void pollOpenInterest() {
+        if (openInterestPending.get() > 0) {
+            return; // the last pass is still waiting, e.g. out a ban: another one on top would only pile up
+        }
         long now = System.currentTimeMillis();
-        for (Instrument instrument : instruments) {
+        List<Instrument> polled = instruments;
+        openInterestPending.addAndGet(polled.size());
+        for (Instrument instrument : polled) {
             workers.submit(() -> {
                 try {
                     sink.onOpenInterest(instrument.symbol(), rest.openInterest(instrument.symbol()), now);
                 } catch (RuntimeException e) {
                     log.debug("Binance: open interest for {} failed: {}", instrument.symbol(), e.getMessage());
+                } finally {
+                    openInterestPending.decrementAndGet();
                 }
             });
         }
