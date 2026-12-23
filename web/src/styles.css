@@ -779,6 +779,9 @@ body:not([data-view="screener"]) .book .ladder { flex: none; }
   .views::-webkit-scrollbar { display: none; }
   .desk, body[data-view] .desk { display: flex; flex-direction: column; height: auto; gap: 8px; background: var(--bg-0); padding-bottom: 8px; }
   .panel { border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+  /* the pair's own four figures, two in a row: four across cut "Open interest" to its first word */
+  .ins-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ins-stats.venue, .ins-stats.venue:not([hidden]) { display: none; }
   .chart-area { flex: none; height: 360px; }
   .chart-bar { height: auto; flex-wrap: wrap; padding: 8px 12px; gap: 8px 12px; }
   .tags { flex-basis: 100%; order: 5; height: auto; }

@@ -1,5 +1,6 @@
-import { base, usd } from './format';
+import { base } from './format';
 import { lang } from './i18n';
+import { money } from './plain-number';
 import type { Signal } from './types';
 
 /**
@@ -29,7 +30,7 @@ export function signalTitle(s: Signal): string {
           ? `${sym}: фандинг −${v(3)}%, шорты платят лонгам`
           : `${sym}: фандинг ${v(3)}% от нуля`;
     case 'LIQUIDATIONS':
-      return `${sym}: ${usd(s.value)} ${down ? 'лонгов' : up ? 'шортов' : 'позиций'} ликвидировано за 5 минут`;
+      return `${sym}: ${money(s.value)} ${down ? 'лонгов' : up ? 'шортов' : 'позиций'} ликвидировано за 5 минут`;
     case 'WALL':
       return up
         ? `${sym} в ${v(2)}% над стеной на покупку`

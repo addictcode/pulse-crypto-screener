@@ -227,4 +227,5 @@ export const TR: Record<string, string> = {
   "{n} h ago": "{n} sa önce",
   "{n} d ago": "{n} gün önce",
   "It is quiet: nothing sharp has happened lately.": "Sakin: son zamanlarda sert bir hareket olmadı.",
+  "Privacy": "Gizlilik",
 };

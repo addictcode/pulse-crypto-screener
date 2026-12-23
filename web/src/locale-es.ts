@@ -227,4 +227,5 @@ export const ES: Record<string, string> = {
   "{n} h ago": "hace {n} h",
   "{n} d ago": "hace {n} d",
   "It is quiet: nothing sharp has happened lately.": "Todo tranquilo: no ha pasado nada brusco últimamente.",
+  "Privacy": "Privacidad",
 };
