@@ -25,7 +25,7 @@ export default defineConfig({
     locale: 'en-US',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    // production is HTTPS; inside Docker the stack is http://web, which Chrome would treat as an
+    // production is HTTPS; inside Docker the stack is http://pulse.test, which Chrome would treat as an
     // insecure origin (no service worker, COOP ignored with a console error) unless told otherwise
     launchOptions: { args: [`--unsafely-treat-insecure-origin-as-secure=${new URL(STACK).origin}`] },
   },

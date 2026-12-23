@@ -62,8 +62,8 @@ jobs:
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -87,7 +87,7 @@ jobs:
           node scripts/render.mjs --only 0 --out out
           node scripts/render.mjs --only 0 --out out/en --lang en
           node scripts/schedule.mjs --days 60
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: pulse-videos-${{ github.run_number }}-plan
           path: |
@@ -96,7 +96,7 @@ jobs:
             video/public/events.json
           retention-days: 14
       # the shards render the same events, refreshed or not
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: data-${{ github.run_number }}
           path: video/public/*.json
@@ -113,17 +113,17 @@ jobs:
       run:
         working-directory: video
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: data-${{ github.run_number }}
           path: video/public
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: video/package-lock.json
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       # ffmpeg for check.py, emoji for the captions in the frames; Chrome is on the runner already
@@ -145,7 +145,7 @@ jobs:
         run: |
           python3 scripts/check.py out/*.mp4
           for v in out/*.mp4; do c="${v%.mp4}"; c="${c%-sfx}.jpg"; [ -s "$c" ] || { echo "no cover $c"; exit 1; }; done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: shard-${{ github.run_number }}-${{ matrix.lang }}-${{ matrix.shard }}
           path: |
@@ -162,7 +162,7 @@ jobs:
         lang: ${{ fromJSON(needs.plan.outputs.matrix).lang }}
     steps:
       # one artifact per language out of the shards' pieces
-      - uses: actions/upload-artifact/merge@v4
+      - uses: actions/upload-artifact/merge@v7
         with:
           name: pulse-videos-${{ github.run_number }}-${{ matrix.lang }}
           pattern: shard-${{ github.run_number }}-${{ matrix.lang }}-*

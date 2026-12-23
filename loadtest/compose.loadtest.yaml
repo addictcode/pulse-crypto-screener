@@ -9,3 +9,10 @@ services:
       PULSE_FAKE_MARKET_ENABLED: "true"
       # the setup scanner asks the exchange for history of 40 pairs; nothing to learn from fake candles
       PULSE_SETUPS_ENABLED: "false"
+  web:
+    networks:
+      default:
+        aliases:
+          # the browser walk (web/e2e-stack) opens the site by this name: "web" is also a top-level
+          # domain, and Chromium has every name under it on its built-in https-only list
+          - pulse.test
