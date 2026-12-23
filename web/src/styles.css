@@ -803,7 +803,7 @@ body:not([data-view="screener"]) .book .ladder { flex: none; }
   .share { width: 26px; margin-right: 6px; }
   /* the title already names the pair */
   .sh-grid th:nth-child(2), .sh-grid td:nth-child(2) { display: none; }
-  .sh-grid td.title { width: 100%; }
+  .sh-grid td.title { width: 100%; padding-block: 7px; white-space: normal; line-height: 1.35; }
   .statusbar { height: auto; flex-wrap: wrap; gap: 4px 14px; padding: 8px 12px; overflow: visible; }
   .status-right { margin-left: 0; flex-wrap: wrap; gap: 4px 14px; }
   .toasts { right: 8px; bottom: 12px; }

@@ -106,3 +106,20 @@ test.describe('the headers', () => {
     });
   }
 });
+
+test('the market map cuts no name', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const backend = await fakeBackend(page);
+  await page.goto('/app/#heatmap:BTCUSDT');
+  const rows = Array.from({ length: 80 }, (_, i) => ({ ...ROWS[0], symbol: i ? `LONGNAME${i}USDT` : 'BTCUSDT', vol24h: 9e9 / (i + 1) }));
+  backend.push({ type: 'snapshot', ts: Date.now(), rows, liquidations: [] });
+  await expect(page.locator('.tile')).toHaveCount(80);
+  const cut = await page.locator('.tile b').evaluateAll((names) =>
+    names.filter((b) => {
+      const name = b.getBoundingClientRect();
+      const tile = b.parentElement!.getBoundingClientRect();
+      return name.width > 0 && (name.left < tile.left || name.right > tile.right);
+    }).length,
+  );
+  expect(cut).toBe(0);
+});

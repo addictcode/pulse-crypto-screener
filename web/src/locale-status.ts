@@ -4,7 +4,7 @@ export const STATUS = {
   ru: {
     "Not live": "Не в эфире",
     "updated every 10 seconds": "обновляется каждые 10 секунд",
-    "{n} pairs, {open} of {total} connections open": "{n} пар, открыто соединений: {open} из {total}",
+    "{n} pairs, {open} of {total} connections open": "{n} пар, открыто соединений: {open}\u00a0из\u00a0{total}",
     "no data yet": "данных ещё нет",
     "under a second": "меньше секунды",
     "{synced} of {books}": "{synced} из {books}",

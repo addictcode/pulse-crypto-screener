@@ -11,6 +11,9 @@ export interface Rect {
   h: number;
 }
 
+/** The width of a wide capital letter of the tile's font, in font sizes. */
+const GLYPH = 0.78;
+
 /**
  * Squarified treemap: fills the box with one rectangle per weight, keeping them as close to
  * squares as it can. Weights must be positive and sorted largest first.
@@ -165,10 +168,12 @@ export class Heatmap {
         const box = rects[i];
         const change = r[this.metric];
         const small = Math.min(box.w, box.h);
-        const fit = box.w < 34 || box.h < 16 ? 's0' : box.w < 54 || box.h < 32 ? 's1' : '';
-        const font = Math.max(10.5, Math.min(22, small / 4.2, box.w / 5));
-        const title = `${base(r.symbol)}  ${px(r.price)}  ${pct(change)}  ${t('Volume')} ${usd(r.vol24h)}  OI ${usd(r.oi)}`;
-        return `<button type="button" class="tile ${fit}${r.symbol === this.selected ? ' is-selected' : ''}" data-sym="${r.symbol}" title="${title}" style="left:${box.x.toFixed(1)}px;top:${box.y.toFixed(1)}px;width:${box.w.toFixed(1)}px;height:${box.h.toFixed(1)}px;font-size:${font.toFixed(1)}px;background-color:${tileColor(change, full)}"><b>${base(r.symbol)}</b><span>${pct(change, 2)}</span></button>`;
+        const name = base(r.symbol);
+        const font = Math.max(10.5, Math.min(22, small / 4.2, box.w / Math.max(5, name.length * GLYPH)));
+        // a name cut on both sides reads as another coin: better none, the title has it
+        const fit = box.h < 16 || name.length * GLYPH * font > box.w ? 's0' : box.w < 54 || box.h < 32 ? 's1' : '';
+        const title = `${name}  ${px(r.price)}  ${pct(change)}  ${t('Volume')} ${usd(r.vol24h)}  OI ${usd(r.oi)}`;
+        return `<button type="button" class="tile ${fit}${r.symbol === this.selected ? ' is-selected' : ''}" data-sym="${r.symbol}" title="${title}" style="left:${box.x.toFixed(1)}px;top:${box.y.toFixed(1)}px;width:${box.w.toFixed(1)}px;height:${box.h.toFixed(1)}px;font-size:${font.toFixed(1)}px;background-color:${tileColor(change, full)}"><b>${name}</b><span>${pct(change, 2)}</span></button>`;
       })
       .join('');
   }

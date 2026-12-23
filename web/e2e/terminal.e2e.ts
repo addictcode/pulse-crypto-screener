@@ -507,6 +507,7 @@ test('the views beside a chart have no buttons for the panes they do not have', 
   for (const view of ['heatmap', 'densities', 'signals', 'setups']) {
     await page.locator(`.view[data-view="${view}"]`).click();
     await expect(page.locator('#list-btn')).toBeHidden();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), view).toBe(0);
+    // the chart takes its new width a frame after the view changes
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), view).toBe(0);
   }
 });
