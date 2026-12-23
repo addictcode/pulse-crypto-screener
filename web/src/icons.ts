@@ -11,7 +11,6 @@ import check from '@phosphor-icons/core/assets/regular/check.svg?raw';
 import chartLineUp from '@phosphor-icons/core/assets/regular/chart-line-up.svg?raw';
 import columns from '@phosphor-icons/core/assets/regular/columns.svg?raw';
 import chartBar from '@phosphor-icons/core/assets/regular/chart-bar.svg?raw';
-import command from '@phosphor-icons/core/assets/regular/command.svg?raw';
 import cornersIn from '@phosphor-icons/core/assets/regular/corners-in.svg?raw';
 import cornersOut from '@phosphor-icons/core/assets/regular/corners-out.svg?raw';
 import crosshair from '@phosphor-icons/core/assets/regular/crosshair.svg?raw';
@@ -67,7 +66,6 @@ export const ICONS = {
   fib: icon(list),
   measure: icon(ruler),
   link: icon(link),
-  command: icon(command),
   view: icon(squaresFour),
   translate: icon(translate),
   plus: icon(plus),

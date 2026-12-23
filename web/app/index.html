@@ -19,15 +19,15 @@
 <meta name="twitter:card" content="summary_large_image">
 <title>Pulse terminal</title>
 </head>
-<body>
+<body data-notools>
 
 <!-- a phone's first visit: the simple live feed instead of the full terminal (src/feed.ts) -->
 <main class="live-feed" id="live-feed" data-i18n-attrs="aria-label" aria-label="Live feed">
   <header class="feed-head">
     <a class="brand" href="../" data-i18n-attrs="aria-label" aria-label="Pulse home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 7v10l-9 5-9-5V7z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 12 21 7M12 12v10M12 12 3 7" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".5"/></svg><b>Pulse</b></a>
-    <h1 class="feed-title" data-i18n>Live feed</h1>
     <button type="button" class="btn ghost" id="feed-terminal" data-i18n>Full terminal</button>
   </header>
+  <h1 class="feed-title" data-i18n>Live feed</h1>
   <p class="feed-lede" data-i18n>What is happening on Binance futures right now, as it happens. Market data, not a forecast and not financial advice.</p>
   <button type="button" class="feed-more" id="feed-more" hidden></button>
   <ol class="feed-list" id="feed-list"><li class="feed-wait" data-i18n>Waiting for the first events of the market.</li></ol>
@@ -94,6 +94,7 @@
           <button type="button" class="btn" id="ind-btn" aria-expanded="false" aria-controls="ind-menu"><span class="i" data-icon="indicators"></span><span data-i18n>Indicators</span><span class="count"></span></button>
           <div class="menu ind-menu" id="ind-menu" hidden></div>
         </div>
+        <button type="button" class="btn icon-only" id="tools-btn" aria-pressed="false" aria-controls="tools" data-i18n-attrs="aria-label,title" aria-label="Drawing tools" title="Drawing tools"><span class="i" data-icon="edit"></span></button>
         <button type="button" class="btn icon-only" id="share-btn" data-i18n-attrs="aria-label,title" aria-label="Share this moment" title="Share this moment"><span class="i" data-icon="link"></span></button>
         <button type="button" class="btn icon-only" id="shot-btn" data-i18n-attrs="aria-label,title" aria-label="Save the chart as a picture" title="Save the chart as a picture (S)"><span class="i" data-icon="camera"></span></button>
         <button type="button" class="btn icon-only pane-btn" id="dock-btn" aria-pressed="true" data-i18n-attrs="aria-label,title" aria-label="Feeds under the chart" title="Feeds under the chart (B)"><span class="i" data-icon="dock"></span></button>

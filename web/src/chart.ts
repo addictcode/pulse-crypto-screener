@@ -309,6 +309,8 @@ export class PriceChart {
   /** Cursor, the drawing tools, then delete and clear. */
   private renderTools() {
     const tool = this.draw.tool;
+    // a key picks a tool with the tools put away: the button shows that one is in hand
+    document.getElementById('tools-btn')!.classList.toggle('armed', tool !== null);
     const button = (attrs: string, icon: IconName, label: string, pressed?: boolean) =>
       `<button type="button" ${attrs} title="${label}" aria-label="${label}"${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}>${ICONS[icon]}</button>`;
     this.toolsEl.innerHTML =

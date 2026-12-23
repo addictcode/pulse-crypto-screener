@@ -20,6 +20,11 @@ const SIZE_TICKS = [25e3, 50e3, 100e3, 250e3, 500e3, 1e6, 2.5e6, 5e6, 10e6, 25e6
 /** Walls this close are about to be tested; the zone is shaded on the map. */
 const HOT_ZONE = 0.25;
 const MAX_LABELS = 28;
+/** On a phone's width more names than this only cover each other. */
+const PHONE_LABELS = 12;
+const PHONE_WIDTH = 560;
+/** Room a distance on the axis needs, in pixels. */
+const TICK_ROOM = 42;
 const MAX_LIST_ROWS = 200;
 const PAD = { top: 18, right: 18, bottom: 30, left: 58 };
 
@@ -104,11 +109,15 @@ export class Densities {
     const zone = Math.min(HOT_ZONE, maxD);
     parts.push(`<rect class="m-zone" x="${x(-zone)}" y="${PAD.top}" width="${x(zone) - x(-zone)}" height="${plotH}"/>`);
 
-    for (const d of DISTANCE_TICKS.filter((t) => t <= maxD)) {
+    let labelledAt = Infinity;
+    // from the edge to the centre: the closer ticks give way where they would run into each other
+    for (const d of DISTANCE_TICKS.filter((t) => t <= maxD).reverse()) {
+      const fits = labelledAt - x(d) >= TICK_ROOM && x(d) - cx >= TICK_ROOM / 2;
+      if (fits) labelledAt = x(d);
       for (const signed of [-d, d]) {
         const gx = x(signed).toFixed(1);
         parts.push(`<line class="m-grid" x1="${gx}" x2="${gx}" y1="${PAD.top}" y2="${PAD.top + plotH}"/>`);
-        parts.push(`<text class="m-tick" x="${gx}" y="${height - 10}" text-anchor="middle">${signed > 0 ? '+' : '−'}${d}%</text>`);
+        if (fits) parts.push(`<text class="m-tick" x="${gx}" y="${height - 10}" text-anchor="middle">${signed > 0 ? '+' : '−'}${d}%</text>`);
       }
     }
     for (const s of SIZE_TICKS.filter((t) => t >= lo && t <= hi)) {
@@ -137,7 +146,7 @@ export class Densities {
       const cls = `b ${w.side === 'BID' ? 'bid' : 'ask'}${w.age < 60 ? ' young' : ''}${w.symbol === this.selected ? ' sel' : ''}`;
       parts.push(`<circle class="${cls}" data-i="${i}" cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="${r.toFixed(1)}" fill-opacity="${opacity.toFixed(2)}"/>`);
 
-      if (!labelled.has(w.symbol) && (labels.length < MAX_LABELS || w.symbol === this.selected)) {
+      if (!labelled.has(w.symbol) && (labels.length < (width < PHONE_WIDTH ? PHONE_LABELS : MAX_LABELS) || w.symbol === this.selected)) {
         const text = base(w.symbol);
         const tw = text.length * 6.6;
         const right = bx + r + 4;

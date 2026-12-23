@@ -34,9 +34,6 @@ const STEPS: Step[] = [
   },
 ];
 
-/** The words of the tour, for locale.test.ts. */
-export const TOUR_TEXTS = STEPS.flatMap((s) => [s.title, s.text, ...(s.keyboard ? [s.keyboard] : [])]);
-
 const keyboard = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
 
 const visible = (el: Element | null): el is HTMLElement => {
