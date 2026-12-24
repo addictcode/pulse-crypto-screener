@@ -174,9 +174,18 @@ export function tapeItems(m: SymbolMetrics, longsLiquidated: number, shortsLiqui
   return items;
 }
 
+class HttpError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(`HTTP ${status}`);
+    this.status = status;
+  }
+}
+
 async function getJson<T>(url: string, timeoutMs = 12_000): Promise<T> {
   const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  if (!response.ok) throw new HttpError(response.status);
   return (await response.json()) as T;
 }
 
@@ -386,15 +395,17 @@ export class BrowserFeed {
 
   /** What an hour of each traded pair usually is; pairs without it show a dash. */
   private async loadDays(states: SymbolState[]) {
-    for (let from = 0; from < states.length && !this.stopped; from += 5) {
+    let refused = false;
+    for (let from = 0; from < states.length && !this.stopped && !refused; from += 5) {
       await Promise.all(
         states.slice(from, from + 5).map(async (s) => {
           try {
             const klines = await getJson<Kline[]>(`${BINANCE_REST}/fapi/v1/klines?symbol=${s.symbol}&interval=5m&limit=${DAY_KLINES}`);
             s.hours.day(klines.map(klineToCandle), Date.now());
             this.dirty.add(s.symbol);
-          } catch {
-            // the pair stays without its usual hour
+          } catch (e) {
+            // the pair stays without its usual hour; 429 or 418 is Binance asking for silence: another tab spends the same limit
+            if (e instanceof HttpError && (e.status === 429 || e.status === 418)) refused = true;
           }
         }),
       );

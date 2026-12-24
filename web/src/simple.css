@@ -32,6 +32,7 @@
 .fd-head { margin-bottom: 24px; }
 /* its line is kept free, so the feed does not jump when the number arrives */
 .fd-live { min-height: 24px; margin-top: 10px; color: #fff; }
+@media (max-width: 374px) { .fd-live { min-height: 48px; } }
 .fd-more { width: 100%; min-height: 44px; margin-top: 12px; border-radius: 8px; background: var(--bg-2); color: #fff; font-size: 15px; font-weight: 600; }
 .fd-more:hover { background: var(--rule); }
 .fd-note { padding: 40px 0; color: var(--ink-2); max-width: 52ch; }
