@@ -69,6 +69,21 @@ final class FakeTelegram implements AutoCloseable {
                 + "\"total_amount\":250,\"invoice_payload\":\"pulse-premium\",\"telegram_payment_charge_id\":\"" + chargeId + "\"}}");
     }
 
+    void refund(long chat, String chargeId) {
+        update("\"message\":{\"chat\":{\"id\":" + chat + "},\"from\":{\"id\":" + chat + "},\"refunded_payment\":{\"currency\":\"XTR\","
+                + "\"total_amount\":250,\"invoice_payload\":\"pulse-premium\",\"telegram_payment_charge_id\":\"" + chargeId + "\"}}");
+    }
+
+    void press(long chat, String data) {
+        update("\"callback_query\":{\"id\":\"cb\",\"from\":{\"id\":" + chat + "},\"message\":{\"message_id\":7,\"chat\":{\"id\":" + chat
+                + "}},\"data\":\"" + data + "\"}");
+    }
+
+    /** Whether the bot has asked for later updates, after which Telegram no longer keeps these. */
+    boolean delivered() {
+        return updates.isEmpty();
+    }
+
     private void update(String content) {
         long id = ids.incrementAndGet();
         updates.put(id, "{\"update_id\":" + id + "," + content + "}");
@@ -112,7 +127,7 @@ final class FakeTelegram implements AutoCloseable {
             return;
         }
         for (Map.Entry<Long, AtomicInteger> f : failures.entrySet()) {
-            if (body.contains("\"chat_id\":" + f.getKey()) && f.getValue().getAndDecrement() > 0) {
+            if ((body.contains("\"chat_id\":" + f.getKey()) || body.contains("\"user_id\":" + f.getKey())) && f.getValue().getAndDecrement() > 0) {
                 String error = errors.get(f.getKey());
                 refused.add(method + " " + body);
                 respond(exchange, Integer.parseInt(error.replaceFirst("(?s)^.*\"error_code\":(\\d+).*$", "$1")), error);

@@ -71,4 +71,35 @@ class PremiumServiceIT {
 
         assertThat(premium.active(9_004, NOW)).isTrue();
     }
+
+    @Test
+    void aRefundTakesAwayTheDaysOfThatPaymentOnly() {
+        long chat = 9_010;
+        premium.recordPayment(chat, "r-1", 250, NOW);
+        premium.recordPayment(chat, "r-2", 250, NOW.plus(Duration.ofDays(10)));
+        premium.recordPayment(chat, "r-3", 250, NOW.plus(Duration.ofDays(20)));
+
+        assertThat(premium.refund(chat, "r-2", 250, NOW.plus(Duration.ofDays(21)))).isTrue();
+        assertThat(premium.activeUntil(chat, NOW)).as("two of three periods are left").contains(NOW.plus(Duration.ofDays(60)));
+
+        assertThat(premium.refund(chat, "r-2", 250, NOW.plus(Duration.ofDays(22)))).as("told twice").isFalse();
+        assertThat(premium.activeUntil(chat, NOW)).contains(NOW.plus(Duration.ofDays(60)));
+        assertThat(premium.recordPayment(chat, "r-2", 250, NOW.plus(Duration.ofDays(23)))).isNotNull();
+        assertThat(premium.activeUntil(chat, NOW)).as("the old payment delivered again").contains(NOW.plus(Duration.ofDays(60)));
+
+        premium.refund(chat, "r-1", 250, NOW.plus(Duration.ofDays(24)));
+        assertThat(premium.activeUntil(chat, NOW)).as("the last one counts from its own day").contains(NOW.plus(Duration.ofDays(50)));
+        premium.refund(chat, "r-3", 250, NOW.plus(Duration.ofDays(25)));
+        assertThat(premium.active(chat, NOW)).isFalse();
+        assertThat(premium.paymentsOf(chat)).as("the records stay").isEqualTo(3);
+    }
+
+    @Test
+    void aRefundThatComesBeforeItsPaymentWins() {
+        long chat = 9_011;
+        assertThat(premium.refund(chat, "early", 250, NOW)).isTrue();
+        premium.recordPayment(chat, "early", 250, NOW.plusSeconds(5));
+
+        assertThat(premium.active(chat, NOW.plusSeconds(6))).isFalse();
+    }
 }

@@ -33,6 +33,11 @@ final class WeeklySummary {
         return hour >= 0 && now.getDayOfWeek() == DayOfWeek.MONDAY && now.getHour() == hour;
     }
 
+    /** The rest of that Monday, for those whose quiet hours covered the hour itself. */
+    static boolean dueLate(int hour, ZonedDateTime now) {
+        return hour >= 0 && now.getDayOfWeek() == DayOfWeek.MONDAY && now.getHour() > hour;
+    }
+
     /** The moves of the week for one person: their pairs if they have any, else the whole market. */
     static List<Signal> moves(List<Signal> week, List<String> watchlist, long now) {
         List<Signal> mine = watchlist.isEmpty() ? week : week.stream().filter(s -> watchlist.contains(s.symbol())).toList();
@@ -57,9 +62,9 @@ final class WeeklySummary {
             }
         }
         if (!ownPairs) {
-            text.append('\n').append(ru ? "/watch WIF — и итог будет про твои пары." : "/watch WIF makes this about your pairs.");
+            text.append('\n').append(ru ? "/watch WIF сделает итог про твои пары." : "/watch WIF makes this about your pairs.");
         }
-        return text.append('\n').append(ru ? "/weekly off — не присылать.\n<i>Что сделал рынок, а не прогноз. Не финансовый совет.</i>"
+        return text.append('\n').append(ru ? "/weekly off отключит этот итог.\n<i>Что сделал рынок, а не прогноз. Не финансовый совет.</i>"
                 : "/weekly off stops these.\n<i>What the market did, not a forecast. Not financial advice.</i>").toString();
     }
 }

@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 030-quiet-hours
+      author: pulse
+      comment: >
+        Hours of the day without signals, and how far the person's clock is from UTC: Telegram does
+        not tell a bot the time zone. All three are set together or not at all.
+      changes:
+        - addColumn:
+            tableName: app_user
+            columns:
+              - column: { name: quiet_from, type: int }
+              - column: { name: quiet_to, type: int }
+              - column: { name: utc_offset_min, type: int }

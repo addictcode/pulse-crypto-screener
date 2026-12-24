@@ -75,12 +75,12 @@ final class SettingsCommands {
         try {
             value = Double.parseDouble(valueArg.replace(",", ".").replace("%", "").replace("$", "").replace("x", ""));
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(w(ru, "\"" + valueArg + "\" is not a number.", "«" + valueArg + "» — не число."));
+            throw new IllegalArgumentException(w(ru, "\"" + valueArg + "\" is not a number.", "«" + valueArg + "» не число."));
         }
         if (!type.isAllowedThreshold(value)) {
             String limit = type.higherIsStronger() ? w(ru, "lower than", "ниже") : w(ru, "higher than", "выше");
             throw new IllegalArgumentException(w(ru, label + " cannot go " + limit + " " + formatThreshold(type, type.floor(), ru) + ": the detector does not look below that.",
-                    label + ": порог не может быть " + limit + " " + formatThreshold(type, type.floor(), ru) + " — детектор ниже не смотрит."));
+                    label + ": порог не может быть " + limit + " " + formatThreshold(type, type.floor(), ru) + ", детектор ниже не смотрит."));
         }
         accounts.setThreshold(userId, type, value);
         return w(ru, label + " threshold set to " + formatThreshold(type, value, ru) + ".", label + ": порог " + formatThreshold(type, value, ru) + ".");
@@ -106,13 +106,13 @@ final class SettingsCommands {
         };
         Instant until = accounts.mute(userId, duration);
         return w(ru, "Muted until " + CLOCK.format(until) + " UTC. /mute off to resume earlier.",
-                "Пауза до " + CLOCK.format(until) + " UTC. /mute off — снять раньше.");
+                "Пауза до " + CLOCK.format(until) + " UTC. /mute off снимет раньше.");
     }
 
     String watch(long userId, String arg, int max, boolean ru) {
         String symbol = symbols.find(arg, ru);
         return switch (accounts.watch(userId, symbol, max)) {
-            case ADDED -> w(ru, Text.base(symbol) + " added to your watchlist.", Text.base(symbol) + " — в избранном.");
+            case ADDED -> w(ru, Text.base(symbol) + " added to your watchlist.", Text.base(symbol) + " теперь в избранном.");
             case ALREADY -> w(ru, Text.base(symbol) + " is already on your watchlist.", Text.base(symbol) + " уже в избранном.");
             case FULL -> w(ru, "Your watchlist is full: " + max + " pairs. /unwatch removes one.",
                     "Избранное заполнено, пар: " + max + ". /unwatch уберёт лишнюю.") + more(ru);
@@ -138,7 +138,7 @@ final class SettingsCommands {
         }
         return w(ru, "<b>Watchlist</b>\n", "<b>Избранное</b>\n") + String.join(", ", settings.watchlist().stream().map(Text::base).toList())
                 + (settings.watchlistOnly() ? w(ru, "\nYou get signals only for these.", "\nСигналы приходят только по ним.")
-                        : w(ru, "\nYou get signals for all pairs; /scope watchlist narrows it.", "\nСигналы приходят по всем парам; /scope watchlist — только по этим."));
+                        : w(ru, "\nYou get signals for all pairs; /scope watchlist narrows it.", "\nСигналы приходят по всем парам; /scope watchlist оставит только эти."));
     }
 
     String scope(long userId, String arg, boolean ru) {

@@ -1,0 +1,23 @@
+databaseChangeLog:
+  - changeSet:
+      id: 029-payment-inbox
+      author: pulse
+      comment: >
+        Payments and refunds that Telegram has told about and that could not be recorded yet. They
+        wait here instead of in Telegram's queue, where one of them held everybody else's messages.
+      changes:
+        - createTable:
+            tableName: payment_inbox
+            columns:
+              - column: { name: id, type: bigint, autoIncrement: true, constraints: { primaryKey: true, nullable: false } }
+              - column: { name: kind, type: varchar(8), constraints: { nullable: false } }
+              - column: { name: telegram_chat_id, type: bigint, constraints: { nullable: false } }
+              - column: { name: currency, type: varchar(16), constraints: { nullable: false } }
+              - column: { name: amount, type: int, constraints: { nullable: false } }
+              - column: { name: payload, type: text, constraints: { nullable: false } }
+              - column: { name: charge_id, type: text, constraints: { nullable: false } }
+              - column: { name: received_at, type: timestamp with time zone, defaultValueComputed: now(), constraints: { nullable: false } }
+        - addUniqueConstraint:
+            tableName: payment_inbox
+            constraintName: uq_payment_inbox_charge
+            columnNames: charge_id, kind

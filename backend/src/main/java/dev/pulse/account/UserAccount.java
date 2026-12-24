@@ -59,6 +59,39 @@ public class UserAccount {
     @Column(name = "weekly_sent_at")
     private Instant weeklySentAt;
 
+    @Column(name = "quiet_from")
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private Integer quietFrom;
+
+    @Column(name = "quiet_to")
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private Integer quietTo;
+
+    @Column(name = "utc_offset_min")
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private Integer utcOffsetMinutes;
+
+    /** Null when signals may come at any hour. */
+    public QuietHours getQuiet() {
+        return quietFrom == null || quietTo == null || utcOffsetMinutes == null ? null
+                : new QuietHours(quietFrom, quietTo, utcOffsetMinutes);
+    }
+
+    public void setQuiet(QuietHours quiet) {
+        quietFrom = quiet == null ? null : quiet.from();
+        quietTo = quiet == null ? null : quiet.to();
+        utcOffsetMinutes = quiet == null ? null : quiet.offsetMinutes();
+    }
+
+    /** Nothing is sent now: a pause or the person's quiet hours. */
+    boolean silentAt(Instant now) {
+        QuietHours quiet = getQuiet();
+        return mutedUntil != null && now.isBefore(mutedUntil) || quiet != null && quiet.covers(now);
+    }
+
     public static UserAccount forTelegram(long chatId) {
         UserAccount user = new UserAccount();
         user.telegramChatId = chatId;

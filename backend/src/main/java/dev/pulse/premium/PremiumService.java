@@ -33,7 +33,7 @@ public class PremiumService {
     /** The end of the chat's premium, if it has one now. */
     @Transactional(readOnly = true)
     public Optional<Instant> activeUntil(long chatId, Instant now) {
-        return payments.findFirstByTelegramChatIdOrderByActiveUntilDesc(chatId)
+        return payments.findFirstByTelegramChatIdAndRefundedAtIsNullOrderByActiveUntilDesc(chatId)
                 .map(PremiumPayment::getActiveUntil)
                 .filter(until -> until.isAfter(now));
     }
@@ -89,5 +89,68 @@ public class PremiumService {
         Instant until = from.plus(Duration.ofDays(properties.days()));
         payments.save(new PremiumPayment(chatId, chargeId, stars, now, until));
         return until;
+    }
+
+    /** A recorded payment, as the owner sees it before a refund. */
+    public record Paid(long id, long chatId, String chargeId, int stars, Instant paidAt, boolean refunded) {
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Paid> payment(String chargeId) {
+        return payments.findByChargeId(chargeId).map(PremiumService::paid);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Paid> payment(long id) {
+        return payments.findById(id).map(PremiumService::paid);
+    }
+
+    /** How many payments of this chat are on record, refunded ones too. */
+    @Transactional(readOnly = true)
+    public long paymentsOf(long chatId) {
+        return payments.countByTelegramChatId(chatId);
+    }
+
+    private static Paid paid(PremiumPayment p) {
+        return new Paid(p.getId(), p.getTelegramChatId(), p.getChargeId(), p.getStars(), p.getPaidAt(), p.getRefundedAt() != null);
+    }
+
+    /**
+     * The Stars of one payment went back: the days it bought are taken away, those of the other
+     * payments stay. Each later period moves up to where it would have started without this one.
+     * A refund of a payment that is not recorded yet is remembered, so that the payment, when it
+     * comes, gives nothing.
+     *
+     * @return false when this refund was already known
+     */
+    @Transactional
+    public boolean refund(long chatId, String chargeId, int stars, Instant now) {
+        Optional<PremiumPayment> known = payments.findByChargeId(chargeId);
+        if (known.isEmpty()) {
+            PremiumPayment early = new PremiumPayment(chatId, chargeId, stars, now, now);
+            early.refund(now);
+            payments.save(early);
+            return true;
+        }
+        PremiumPayment refunded = known.get();
+        if (refunded.getRefundedAt() != null) {
+            return false;
+        }
+        Instant oldEnd = Instant.EPOCH;
+        Instant newEnd = Instant.EPOCH;
+        for (PremiumPayment p : payments.findByTelegramChatIdAndRefundedAtIsNullOrderById(refunded.getTelegramChatId())) {
+            Duration bought = Duration.between(later(p.getPaidAt(), oldEnd), p.getActiveUntil());
+            oldEnd = p.getActiveUntil();
+            if (!p.getId().equals(refunded.getId())) {
+                newEnd = later(p.getPaidAt(), newEnd).plus(bought);
+                p.endAt(newEnd);
+            }
+        }
+        refunded.refund(now);
+        return true;
+    }
+
+    private static Instant later(Instant a, Instant b) {
+        return a.isAfter(b) ? a : b;
     }
 }

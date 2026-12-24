@@ -167,11 +167,13 @@ class BotCommandsIT {
 
     @Test
     void helpAndUnknownCommands() {
-        assertThat(commands.handle(userId, "/help")).contains("/threshold", "/mute", "not financial advice");
+        assertThat(commands.handle(userId, "/help all")).contains("/threshold", "/mute", "/forget", "not financial advice");
         assertThat(commands.handle(userId, "/help")).contains("does not predict");
-        assertThat(commands.handle(userId, "/help", true)).contains("/threshold", "не предсказывает", "не финансовый совет");
+        assertThat(commands.handle(userId, "/help all", true)).contains("/threshold", "/forget", "не предсказывает", "не финансовый совет").doesNotContain("—");
         assertThat(commands.handle(userId, "/mute@PulseBot off")).isEqualTo("Unmuted. Signals are back on.");
+        assertThat(commands.handle(userId, "/help", true)).contains("/quiet", "/forget", "/help all", "не предсказывает").doesNotContain("/threshold", "—");
         assertThat(commands.handle(userId, "/hello")).startsWith("Unknown command");
+        assertThat(commands.handle(userId, "/wacth BTC", true)).isEqualTo("Не знаю такой команды. Может, /watch?");
         assertThat(commands.handle(userId, "hello")).contains("I answer about coins and the market");
     }
 

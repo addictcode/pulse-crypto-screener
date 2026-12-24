@@ -92,9 +92,23 @@ final class TelegramFormat {
     }
 
     static String digest(List<Signal> signals, boolean ru) {
-        StringBuilder text = new StringBuilder("<b>").append(ru ? "Сигналов: " + signals.size() : signals.size() + " signals").append("</b>\n");
+        return digest(signals, signals.size(), false, ru);
+    }
+
+    /**
+     * @param shown  the signals to list
+     * @param all    how many there were; more than listed is said in the headline
+     * @param waited they were held back because the market is busy: say so, and where to turn it down
+     */
+    static String digest(List<Signal> shown, int all, boolean waited, boolean ru) {
+        List<Signal> signals = shown;
+        StringBuilder text = new StringBuilder("<b>").append(ru ? "Сигналов: " + all : all + " signals")
+                .append(all > shown.size() ? ru ? ", последние " + shown.size() : ", the latest " + shown.size() : "").append("</b>\n");
         for (Signal s : signals) {
             text.append('\n').append(CLOCK.format(Instant.ofEpochMilli(s.time()))).append("  ").append(escape(ru ? SignalTextRu.title(s) : s.title()));
+        }
+        if (waited) {
+            text.append("\n\n<i>").append(ru ? "Рынок бурный, поэтому собираю сигналы вместе. Получать меньше: /signals" : "A busy market, so signals come together. To get fewer: /signals").append("</i>");
         }
         return text.toString();
     }

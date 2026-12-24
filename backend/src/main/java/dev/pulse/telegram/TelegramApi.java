@@ -80,11 +80,6 @@ final class TelegramApi {
                 continue;
             }
             JsonNode message = u.path("message");
-            JsonNode paid = message.path("successful_payment");
-            TelegramUpdate.Payment payment = paid.isObject()
-                    ? new TelegramUpdate.Payment(paid.path("currency").asString(""), paid.path("total_amount").asInt(),
-                            paid.path("invoice_payload").asString(""), paid.path("telegram_payment_charge_id").asString(""))
-                    : null;
             updates.add(new TelegramUpdate(
                     id,
                     message.path("chat").path("id").asLong(),
@@ -92,9 +87,30 @@ final class TelegramApi {
                     message.path("from").path("username").asString(null),
                     message.path("from").path("language_code").asString(null),
                     null,
-                    payment));
+                    payment(message.path("successful_payment")),
+                    null,
+                    payment(message.path("refunded_payment"))));
         }
         return updates;
+    }
+
+    /** successful_payment and refunded_payment name these fields alike. */
+    private static TelegramUpdate.Payment payment(JsonNode paid) {
+        return paid.isObject()
+                ? new TelegramUpdate.Payment(paid.path("currency").asString(""), paid.path("total_amount").asInt(),
+                        paid.path("invoice_payload").asString(""), paid.path("telegram_payment_charge_id").asString(""))
+                : null;
+    }
+
+    /** Gives the Stars of one payment back. Quiet when they already went back. */
+    void refundStarPayment(long userId, String chargeId) {
+        try {
+            post("/refundStarPayment", Map.of("user_id", userId, "telegram_payment_charge_id", chargeId));
+        } catch (HttpClientErrorException.BadRequest e) {
+            if (!e.getResponseBodyAsString().contains("CHARGE_ALREADY_REFUNDED")) {
+                throw e;
+            }
+        }
     }
 
     /** An invoice in Telegram Stars: no payment provider, one price line. */
@@ -167,8 +183,9 @@ final class TelegramApi {
                 .toList());
     }
 
-    void setMyCommands(List<Command> commands) {
-        post("/setMyCommands", Map.of("commands", commands));
+    /** @param language whose Telegram app sees this menu, "ru"; null for everyone without a menu of their own */
+    void setMyCommands(List<Command> commands, String language) {
+        post("/setMyCommands", language == null ? Map.of("commands", commands) : Map.of("commands", commands, "language_code", language));
     }
 
     /** The bot's own @username, for links back to it. */

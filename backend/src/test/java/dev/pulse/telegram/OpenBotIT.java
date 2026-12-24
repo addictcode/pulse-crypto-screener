@@ -125,12 +125,12 @@ class OpenBotIT {
         message(VISITOR, "/start");
         assertThat(awaitSent(body -> body.contains("\"chat_id\":77") && body.contains("Signals start now"))).isTrue();
 
-        fire("WIF jumps 2.8% for the visitor", 2.8);
+        fire("WIF jumps 5% for the visitor", 5.0);
         assertThat(awaitSent(body -> body.contains("\"chat_id\":77") && body.contains("for the visitor"))).isTrue();
 
         message(VISITOR, "/stop");
         assertThat(awaitSent(body -> body.contains("\"chat_id\":77") && body.contains("Stopped."))).isTrue();
-        fire("WIF jumps after the stop", 2.8);
+        fire("WIF jumps after the stop", 5.0);
         assertThat(awaitSent(body -> body.contains("\"chat_id\":42") && body.contains("after the stop"))).as("the owner still gets it").isTrue();
         assertThat(sent.stream().filter(body -> body.contains("\"chat_id\":77") && body.contains("after the stop"))).isEmpty();
     }

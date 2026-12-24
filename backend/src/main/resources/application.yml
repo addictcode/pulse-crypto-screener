@@ -132,6 +132,8 @@ pulse:
     digest-lang: ${PULSE_TELEGRAM_DIGEST_LANG:en}
     # every subscriber's week on Mondays at this hour, UTC; -1 never. Each can say /weekly off
     weekly-hour: ${PULSE_TELEGRAM_WEEKLY_HOUR:9}
+    # after four messages in an hour a chat gets the next signals together, this often; 0: all at once
+    pace-gap: 15m
     # channel posts link here, tagged utm_source=telegram: the permanent link follows the site
     # wherever it runs (tunnel or server); empty: no link
     site-url: ${PULSE_SITE_URL:https://addictcode.github.io/pulse-crypto-screener/}

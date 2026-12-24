@@ -97,7 +97,7 @@ final class BotCommands {
                 return ask(userId, text.trim(), ru);
             }
             return switch (command) {
-                case "/help" -> BotTexts.help(ru);
+                case "/help" -> "all".equalsIgnoreCase(arg1) ? BotTexts.helpAll(ru) : BotTexts.help(ru);
                 case "/status" -> status(userId, ru);
                 case "/signals" -> settings.signals(userId, ru);
                 case "/on" -> settings.toggle(userId, arg1, true, ru);
@@ -115,13 +115,24 @@ final class BotCommands {
                 case "/alert" -> alerts.set(userId, arg1, arg2, limits(userId).alerts(), ru);
                 case "/alerts" -> alerts.list(userId, ru);
                 case "/unalert" -> alerts.remove(userId, arg1, ru);
-                default -> w(ru, "Unknown command. /help lists what I understand.", "Не знаю такой команды. /help — что я понимаю.");
+                default -> BotTexts.unknown(command, ru);
             };
         } catch (AlertRejected e) {
             return escape(ru ? AlertCommands.rejectedRu(e) : e.getMessage());
         } catch (IllegalArgumentException e) {
             return escape(e.getMessage());
         }
+    }
+
+    /** The latest signals for the first message, empty when there are none yet. */
+    String latest(boolean ru) {
+        List<Signal> signals = history.recent(3);
+        return signals.isEmpty() ? "" : lines(signals, ru);
+    }
+
+    /** What is held in memory about a person who asked to be forgotten. */
+    void forget(long userId) {
+        about.remove(userId);
     }
 
     /** /mute, also from the buttons under a message. */
@@ -133,7 +144,9 @@ final class BotCommands {
         DeliverySettings settings = accounts.settings(userId);
         long lastHour = history.countSince(Instant.now().minus(Duration.ofHours(1)));
         String delivery;
-        if (settings.mutedUntil() != null && Instant.now().isBefore(settings.mutedUntil())) {
+        if (!accounts.subscribed(userId)) {
+            delivery = w(ru, "off, /start turns it on", "выключена, /start включит");
+        } else if (settings.mutedUntil() != null && Instant.now().isBefore(settings.mutedUntil())) {
             delivery = w(ru, "muted until ", "пауза до ") + CLOCK.format(settings.mutedUntil()) + " UTC";
         } else {
             delivery = settings.watchlistOnly()
@@ -141,12 +154,13 @@ final class BotCommands {
                     : w(ru, "on, all symbols", "включены, все пары");
         }
         return w(ru, "<b>Status</b>\n", "<b>Состояние</b>\n")
-                + w(ru, "Market: " + market.symbols().size() + " pairs live\n", "Рынок: пар в работе — " + market.symbols().size() + "\n")
+                + w(ru, "Market: " + market.symbols().size() + " pairs live\n", "Рынок: пар в работе " + market.symbols().size() + "\n")
                 + w(ru, "Order books: " + books.syncedCount() + " of " + books.tracked().size() + " in sync, ",
                         "Стаканы: синхронизировано " + books.syncedCount() + " из " + books.tracked().size() + ", ")
                 + density.latest().walls().size() + w(ru, " walls\n", " стен\n")
                 + w(ru, "Signals in the last hour: ", "Сигналов за час: ") + lastHour + "\n"
-                + w(ru, "Delivery: ", "Доставка: ") + delivery;
+                + w(ru, "Delivery: ", "Доставка: ") + delivery
+                + (settings.quiet() == null ? "" : w(ru, "\nQuiet hours: ", "\nТихие часы: ") + QuietCommands.span(settings.quiet()));
     }
 
     /** The coin's latest event in plain words; the model's words are part of premium while it is on sale. */
@@ -204,7 +218,11 @@ final class BotCommands {
         if (signals.isEmpty()) {
             return w(ru, "No signals yet.", "Сигналов пока нет.");
         }
-        StringBuilder text = new StringBuilder(w(ru, "<b>Latest signals</b>\n", "<b>Последние сигналы</b>\n"));
+        return w(ru, "<b>Latest signals</b>, UTC\n", "<b>Последние сигналы</b>, UTC\n") + lines(signals, ru);
+    }
+
+    private static String lines(List<Signal> signals, boolean ru) {
+        StringBuilder text = new StringBuilder();
         for (Signal s : signals) {
             text.append('\n').append(CLOCK.format(Instant.ofEpochMilli(s.time()))).append("  ").append(escape(ru ? SignalTextRu.title(s) : s.title()));
         }
@@ -247,7 +265,7 @@ final class BotCommands {
         try {
             return Double.parseDouble(THOUSANDS.matcher(plain).matches() ? plain.replace(",", "") : plain.replace(',', '.'));
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(w(ru, "\"" + arg + "\" is not a price.", "«" + arg + "» — не цена."));
+            throw new IllegalArgumentException(w(ru, "\"" + arg + "\" is not a price.", "«" + arg + "» не похоже на цену. Пример: 85000 или 0,45."));
         }
     }
 }

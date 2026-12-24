@@ -24,7 +24,7 @@ final class BotSymbols {
             symbol += "USDT";
         }
         if (!market.isListed(symbol)) {
-            throw new IllegalArgumentException(w(ru, Text.base(symbol) + " is not a Binance USDT perpetual.", Text.base(symbol) + " — не бессрочный USDT-фьючерс Binance."));
+            throw new IllegalArgumentException(w(ru, Text.base(symbol) + " is not a Binance USDT perpetual.", Text.base(symbol) + ": такой пары нет среди USDT-фьючерсов Binance."));
         }
         return symbol;
     }

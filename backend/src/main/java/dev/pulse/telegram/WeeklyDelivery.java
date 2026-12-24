@@ -4,8 +4,10 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.function.Predicate;
 
 import dev.pulse.account.AccountService;
+import dev.pulse.account.UserAccount;
 import dev.pulse.signal.Signal;
 import dev.pulse.signal.SignalHistory;
 import lombok.RequiredArgsConstructor;
@@ -44,6 +46,10 @@ final class WeeklyDelivery {
         try {
             if (WeeklySummary.due(hour, now)) {
                 send(now.toInstant());
+            } else if (WeeklySummary.dueLate(hour, now)) {
+                // whoever slept through the hour gets their week in the morning
+                Instant scheduled = now.withHour(hour).toInstant();
+                send(now.toInstant(), user -> user.getQuiet() != null && user.getQuiet().covers(scheduled));
             }
         } catch (RuntimeException e) {
             // whoever has not had their week yet is still due a minute later
@@ -53,10 +59,18 @@ final class WeeklyDelivery {
 
     /** Sends the week to everyone due: once per person per week, even across a restart in that hour. */
     int send(Instant now) {
+        return send(now, user -> true);
+    }
+
+    private int send(Instant now, Predicate<UserAccount> who) {
+        List<UserAccount> due = accounts.weeklyDue(now).stream().filter(who).toList();
+        if (due.isEmpty()) {
+            return 0;
+        }
         long ms = now.toEpochMilli();
         List<Signal> week = history.since(now.minusMillis(WeeklySummary.WEEK_MS));
         int sent = 0;
-        for (var user : accounts.weeklyDue(now)) {
+        for (UserAccount user : due) {
             if (!open && !replies.isOwner(user.getTelegramChatId())) {
                 continue;
             }
