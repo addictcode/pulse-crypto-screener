@@ -13,14 +13,19 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+import dev.pulse.PulseBackendApplication;
 import dev.pulse.TestcontainersConfiguration;
 import dev.pulse.account.AccountService;
 import dev.pulse.alert.AlertFired;
@@ -54,6 +59,10 @@ class BotFailuresIT {
     private AccountService accounts;
     @Autowired
     private ApplicationEventPublisher events;
+    @Autowired
+    private PostgreSQLContainer database;
+    @Autowired
+    private PaymentInbox inbox;
 
     @DynamicPropertySource
     static void telegramUrl(DynamicPropertyRegistry registry) {
@@ -73,6 +82,40 @@ class BotFailuresIT {
 
         assertThat(telegram.awaitCall(c -> c.contains("\"chat_id\":601") && c.contains("Premium is on until"))).isTrue();
         assertThat(premium.activeUntil(601, Instant.now())).isPresent();
+    }
+
+    @Test
+    void aStuckPaymentHoldsNobodyAndSurvivesARestart() {
+        doThrow(NO_DATABASE).when(premium).recordPayment(eq(602L), anyString(), anyInt(), any());
+
+        telegram.payment(602, "charge-602");
+        telegram.message(603, "/help");
+
+        assertThat(telegram.awaitCall(c -> c.contains("\"chat_id\":603") && c.contains("Binance futures"))).as("the next person is answered").isTrue();
+        assertThat(FakeTelegram.await(telegram::delivered)).as("Telegram no longer keeps the payment").isTrue();
+        assertThat(premium.activeUntil(602, Instant.now())).isEmpty();
+        assertThat(telegram.calls).anyMatch(c -> c.contains("\"chat_id\":42") && c.contains("could not be recorded") && c.contains("charge-602"));
+
+        // a second Pulse on the same database, as after a restart: it has only what was written down
+        try (ConfigurableApplicationContext restarted = new SpringApplicationBuilder(PulseBackendApplication.class).run(
+                "--spring.datasource.url=" + database.getJdbcUrl(), "--spring.datasource.username=" + database.getUsername(),
+                "--spring.datasource.password=" + database.getPassword(), "--server.port=0", "--management.server.port=0",
+                "--pulse.binance.enabled=false", "--pulse.signals.enabled=false", "--pulse.telegram.enabled=true",
+                "--pulse.telegram.token=TEST-TOKEN", "--pulse.telegram.owner-chat-id=42", "--pulse.telegram.open=true",
+                "--pulse.telegram.api-url=" + telegram.url(), "--pulse.premium.enabled=true")) {
+            assertThat(telegram.awaitCall(c -> c.contains("\"chat_id\":602") && c.contains("Premium is on until"))).isTrue();
+            assertThat(premium.activeUntil(602, Instant.now())).isPresent();
+            assertThat(FakeTelegram.await(() -> inbox.waiting().isEmpty())).isTrue();
+        }
+    }
+
+    @Test
+    void aFailureIsSaidAndNotLeftInSilence() {
+        doThrow(NO_DATABASE).when(accounts).known(631);
+
+        telegram.message(631, "/watchlist");
+
+        assertThat(telegram.awaitCall(c -> c.contains("\"chat_id\":631") && c.contains("the fault is mine"))).isTrue();
     }
 
     @Test

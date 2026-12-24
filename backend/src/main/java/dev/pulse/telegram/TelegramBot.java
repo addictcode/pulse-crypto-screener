@@ -1,5 +1,6 @@
 package dev.pulse.telegram;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
@@ -61,12 +62,17 @@ class TelegramBot {
     private final DigestLog digests;
     private final PremiumService premium;
     private final ExplainService explain;
+    private final AlertService alerts;
+    private final PaymentInbox inbox;
+    /** After a few messages in an hour a chat gets the next signals together, this often. */
+    private final Duration paceGap;
     /** Mondays at this hour (UTC) every subscriber gets their week; negative: never. */
     private final int weeklyHour;
 
     private TelegramApi api;
     private TelegramSender sender;
     private BotReplies replies;
+    private BotPayments payments;
     private BotUpdates updates;
     private WeeklyDelivery weekly;
     /** Null without a channel. */
@@ -76,7 +82,11 @@ class TelegramBot {
 
     TelegramBot(PulseProperties properties, AccountService accounts, SignalHistory history, MarketStore market,
                 OrderBookStore books, DensityScanner density, AlertService alerts, VisitLog visits, TelegramLinks links,
-                PremiumService premium, ExplainService explain, AskService ask, DigestLog digests, @Value("${pulse.telegram.weekly-hour:9}") int weeklyHour) {
+                PremiumService premium, ExplainService explain, AskService ask, DigestLog digests, PaymentInbox inbox, @Value("${pulse.telegram.weekly-hour:9}") int weeklyHour,
+                @Value("${pulse.telegram.pace-gap:15m}") Duration paceGap) {
+        this.alerts = alerts;
+        this.inbox = inbox;
+        this.paceGap = paceGap;
         this.premium = premium;
         this.digests = digests;
         this.explain = explain;
@@ -98,11 +108,12 @@ class TelegramBot {
             return;
         }
         api = new TelegramApi(config.apiUrl(), config.token());
-        sender = new TelegramSender(api, accounts::unsubscribe);
+        sender = new TelegramSender(api, accounts::unsubscribe, chat -> accounts.receiving(chat, Instant.now()), new Pace(paceGap.toMillis()));
         replies = new BotReplies(api, sender, accounts, config.ownerChatId());
         BotDigest digest = new BotDigest(history, market, density);
-        updates = new BotUpdates(config, accounts, visits, commands, new BotPayments(premium, explain, accounts, replies, api), digest,
-                replies, api, () -> username);
+        payments = new BotPayments(premium, explain, accounts, inbox, replies, api);
+        updates = new BotUpdates(config, accounts, visits, commands, payments, new BotForget(accounts, alerts, premium), digest, replies,
+                api, () -> username);
         weekly = new WeeklyDelivery(weeklyHour, config.open(), accounts, history, replies);
         if (config.hasChannel()) {
             channel = new BotChannel(config, market, digest, digests, api, () -> username);
@@ -114,7 +125,8 @@ class TelegramBot {
             log.warn("Telegram: no owner chat id yet; message the bot and it will tell you yours");
         }
         try {
-            api.setMyCommands(BotTexts.menu(premium.enabled()));
+            api.setMyCommands(BotTexts.menu(premium.enabled(), false), null);
+            api.setMyCommands(BotTexts.menu(premium.enabled(), true), "ru");
             username = api.username();
             links.reported(username);
         } catch (RuntimeException e) {
@@ -188,15 +200,16 @@ class TelegramBot {
         long offset = 0;
         int failures = 0;
         while (running) {
+            payments.retryKept(System.currentTimeMillis());
             try {
                 List<TelegramUpdate> received = api.getUpdates(offset);
                 failures = 0;
                 for (TelegramUpdate update : received) {
-                    if (update.payment() == null) {
+                    if (update.payment() == null && update.refund() == null) {
                         offset = update.updateId() + 1;
                     }
                     updates.handle(update, System.currentTimeMillis());
-                    // the Stars are taken already: until the payment is recorded Telegram has to keep it for us
+                    // Stars have moved: until that is in our database, in the inbox at least, Telegram has to keep it
                     offset = update.updateId() + 1;
                 }
             } catch (RuntimeException e) {

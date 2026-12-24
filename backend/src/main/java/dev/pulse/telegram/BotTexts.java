@@ -1,6 +1,7 @@
 package dev.pulse.telegram;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import dev.pulse.signal.Signal;
@@ -8,69 +9,62 @@ import dev.pulse.signal.Signal;
 /** The bot's menu and its long texts: the greeting, the first message after a link, /help. */
 final class BotTexts {
 
-    static final List<TelegramApi.Command> MENU = List.of(
-            new TelegramApi.Command("signals", "Signal types, on/off and thresholds"),
-            new TelegramApi.Command("last", "Latest signals"),
-            new TelegramApi.Command("ask", "Ask about a coin in plain words: what's up with SOL?"),
-            new TelegramApi.Command("why", "A coin's latest event in plain words: /why BTC"),
-            new TelegramApi.Command("stats", "What the price did after each kind of signal"),
-            new TelegramApi.Command("status", "What the screener sees right now"),
-            new TelegramApi.Command("digest", "The last 24 hours: sharpest moves, liquidations, walls"),
-            new TelegramApi.Command("alerts", "Your price alerts; set one with /alert BTC 85000"),
-            new TelegramApi.Command("mute", "Pause signals: /mute 1h, /mute off"),
-            new TelegramApi.Command("watchlist", "Your watchlist"),
-            new TelegramApi.Command("lang", "Language: /lang en, /lang ru"),
-            new TelegramApi.Command("invite", "A link to bring a friend"),
-            new TelegramApi.Command("help", "All commands"),
-            new TelegramApi.Command("stop", "Stop signals; /start brings them back"));
+    /** Every command, for guessing what a mistyped one meant. */
+    private static final List<String> COMMANDS = List.of("/start", "/stop", "/help", "/signals", "/on", "/off", "/threshold", "/mute", "/quiet",
+            "/watch", "/unwatch", "/watchlist", "/scope", "/alert", "/alerts", "/unalert", "/last", "/why", "/ask", "/stats", "/status",
+            "/digest", "/weekly", "/lang", "/invite", "/premium", "/paysupport", "/forget");
 
-    /** The menu, with /premium only while premium is on sale. */
-    static List<TelegramApi.Command> menu(boolean premium) {
-        if (!premium) {
-            return MENU;
+    /** What the menu button shows: the few everyone needs. The rest is in /help all. */
+    static List<TelegramApi.Command> menu(boolean premium, boolean ru) {
+        List<TelegramApi.Command> menu = new ArrayList<>(List.of(
+                new TelegramApi.Command("last", w(ru, "What just happened on the market", "Что только что было на рынке")),
+                new TelegramApi.Command("signals", w(ru, "How many signals to get", "Сколько сигналов присылать")),
+                new TelegramApi.Command("watchlist", w(ru, "Your coins", "Твои монеты")),
+                new TelegramApi.Command("alerts", w(ru, "Your price alerts", "Твои ценовые алерты")),
+                new TelegramApi.Command("quiet", w(ru, "No signals at night", "Без сигналов ночью")),
+                new TelegramApi.Command("mute", w(ru, "Pause for a while", "Пауза на время"))));
+        if (premium) {
+            menu.add(new TelegramApi.Command("premium", w(ru, "Premium in Telegram Stars", "Премиум в Telegram Stars")));
         }
-        List<TelegramApi.Command> withPremium = new ArrayList<>(MENU);
-        withPremium.add(withPremium.size() - 2, new TelegramApi.Command("premium", "Premium in Telegram Stars"));
-        return List.copyOf(withPremium);
+        menu.add(new TelegramApi.Command("help", w(ru, "What I can do", "Что я умею")));
+        menu.add(new TelegramApi.Command("stop", w(ru, "Stop signals", "Остановить сигналы")));
+        return List.copyOf(menu);
     }
 
     private BotTexts() {
     }
 
-    /** The first message after /start, in Russian when {@code ru}. */
-    static String welcome(boolean ru) {
-        if (ru) {
-            return """
-                    <b>Pulse</b> следит за всеми USDT-фьючерсами Binance и пишет в ту же минуту, когда что-то \
-                    происходит: памп или дамп, всплеск объёма, скачок открытого интереса, ликвидации, крайний \
-                    фандинг, цена у крупной стены в стакане. Ты видишь это сразу, раньше, чем заметил бы сам.
+    /**
+     * The first message after /start.
+     *
+     * @param latest the last few signals, a line each; empty when there are none yet
+     */
+    static String welcome(boolean ru, String latest) {
+        return w(ru, """
+                <b>Pulse</b> watches every Binance USDT perpetual and writes when something sharp happens: \
+                a fast rise or fall, liquidations. It shows what the market is doing, not where it goes next.
+                """, """
+                <b>Pulse</b> следит за всеми USDT-фьючерсами Binance и пишет, когда происходит что-то резкое: \
+                быстрый рост или падение, ликвидации. Он показывает, что делает рынок, а не куда он пойдёт.
+                """)
+                + (latest.isEmpty() ? "" : w(ru, "\n<b>Latest on the market</b>, UTC", "\n<b>Последнее на рынке</b>, UTC") + latest + "\n")
+                + w(ru, """
 
-                    Pulse показывает, что делает рынок, а не куда он пойдёт: честная статистика — в /stats.
+                Signals start now, calm to begin with: only strong moves and liquidations. The buttons change how many.
 
-                    Сигналы уже идут — для начала спокойно: только сильные пампы, дампы и ликвидации. Настрой их под себя:
-                    /signals — какие типы получать и с какого размера, кнопками
-                    /watch WIF и /scope watchlist — только твои пары
-                    /alert BTC 85000 — разовый ценовой алерт
-                    /stats — что делала цена после каждого вида сигнала
-                    /stop — пауза для всего
+                You can also just write:
+                <i>What's up with BTC?</i>
+                <i>Tell me when ETH falls 5%</i>
 
-                    <i>Рыночные данные, не прогноз и не финансовый совет.</i>""";
-        }
-        return """
-                <b>Pulse</b> watches every Binance USDT perpetual and tells you the moment something happens: \
-                a pump or dump, a volume spike, open interest jumping, liquidations, extreme funding, \
-                the price reaching a big order book wall. You see it as it happens, before you would notice it yourself.
+                <i>Market data, not a forecast and not financial advice.</i>""", """
 
-                Pulse shows what the market is doing, not where it goes next: /stats has the honest record.
+                Сигналы уже идут, для начала спокойно: только сильные движения и ликвидации. Кнопками можно изменить, сколько их будет.
 
-                Signals start now, calm to begin with: only strong pumps, dumps and liquidations. Make them yours:
-                /signals - which types you get and from what size, with buttons
-                /watch WIF and /scope watchlist - only your pairs
-                /alert BTC 85000 - a one-off price alert
-                /stats - what the price did after each kind of signal
-                /stop - pause everything
+                А ещё можно просто написать:
+                <i>Что с BTC?</i>
+                <i>Сообщи, если ETH упадёт на 5%</i>
 
-                <i>Market data, not a forecast and not financial advice.</i>""";
+                <i>Рыночные данные, не прогноз и не финансовый совет.</i>""");
     }
 
     /** The first message to someone who came for one coin. */
@@ -113,31 +107,102 @@ final class BotTexts {
                 <i>Рыночные данные, не прогноз и не финансовый совет.</i>""");
     }
 
+    /** The short list; {@link #helpAll} has the rest. */
     static String help(boolean ru) {
+        return w(ru, """
+                <b>Pulse</b> shows what is happening on Binance futures as it happens. \
+                It does not predict where the price goes.
+
+                Just write:
+                <i>What's up with BTC?</i>
+                <i>Tell me when ETH falls 5%</i>
+
+                Or use a command:
+                /last - what just happened
+                /signals - how many signals to get
+                /watch BTC - add a coin, /scope watchlist - only your coins
+                /alert BTC 85000 - a price alert, /alerts - all of them
+                /quiet - no signals at night, /mute - a pause
+                /stop - stop signals, /forget - delete your data
+
+                Everything else: /help all
+
+                <i>Market data, not a forecast and not financial advice.</i>""", """
+                <b>Pulse</b> показывает, что происходит на фьючерсах Binance, в момент, когда это происходит. \
+                Куда пойдёт цена, он не предсказывает.
+
+                Просто напиши:
+                <i>Что с BTC?</i>
+                <i>Сообщи, если ETH упадёт на 5%</i>
+
+                Или командой:
+                /last: что только что было
+                /signals: сколько сигналов присылать
+                /watch BTC добавит монету, /scope watchlist оставит только твои
+                /alert BTC 85000: ценовой алерт, /alerts: все алерты
+                /quiet: без сигналов ночью, /mute: пауза
+                /stop остановит сигналы, /forget удалит твои данные
+
+                Всё остальное: /help all
+
+                <i>Рыночные данные, не прогноз и не финансовый совет.</i>""");
+    }
+
+    /** An unknown command, with the one it was probably meant to be. */
+    static String unknown(String command, boolean ru) {
+        String near = COMMANDS.stream().filter(c -> distance(c, command) <= (command.length() > 5 ? 2 : 1))
+                .min(Comparator.comparingInt(c -> distance(c, command))).orElse(null);
+        return near == null
+                ? w(ru, "Unknown command. /help lists what I understand, or just write your question.", "Не знаю такой команды. Что я умею: /help. А можно просто написать вопрос.")
+                : w(ru, "Unknown command. Did you mean " + near + "?", "Не знаю такой команды. Может, " + near + "?");
+    }
+
+    /** Edits between two words (Levenshtein). */
+    private static int distance(String a, String b) {
+        int[] row = new int[b.length() + 1];
+        for (int j = 0; j <= b.length(); j++) {
+            row[j] = j;
+        }
+        for (int i = 1; i <= a.length(); i++) {
+            int diagonal = row[0];
+            row[0] = i;
+            for (int j = 1; j <= b.length(); j++) {
+                int above = row[j];
+                row[j] = Math.min(Math.min(row[j], row[j - 1]) + 1, diagonal + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1));
+                diagonal = above;
+            }
+        }
+        return row[b.length()];
+    }
+
+    static String helpAll(boolean ru) {
         if (ru) {
             return """
                     <b>Pulse</b> показывает, что происходит на фьючерсах Binance, в момент, когда это происходит. \
                     Куда пойдёт цена, он не предсказывает.
 
-                    /signals — типы сигналов, вкл/выкл и пороги
-                    /on <i>тип</i>, /off <i>тип</i> — например, /off funding, /on all
-                    /threshold <i>тип значение</i> — например, /threshold pump 3, /threshold pump default
-                    /mute <i>30m | 2h | 1d | off</i> — пауза
+                    /signals: типы сигналов, вкл/выкл и пороги
+                    /on <i>тип</i>, /off <i>тип</i>: например, /off funding, /on all
+                    /threshold <i>тип значение</i>: например, /threshold pump 3, /threshold pump default
+                    /mute <i>30m | 2h | 1d | off</i>: пауза
+                    /quiet <i>23-8 | off</i>: часы без сигналов
                     /watch <i>тикер</i>, /unwatch <i>тикер</i>, /watchlist
-                    /scope <i>all | watchlist</i> — по каким парам присылать сигналы
-                    /alert <i>тикер цена</i> — сообщить один раз, когда цена дойдёт, например /alert BTC 85000
-                    /alerts, /unalert <i>номер | тикер</i> — твои ценовые алерты
-                    /last <i>[n]</i> — последние сигналы
+                    /scope <i>all | watchlist</i>: по каким парам присылать сигналы
+                    /alert <i>тикер цена</i>: сообщить один раз, когда цена дойдёт, например /alert BTC 85000
+                    /alerts, /unalert <i>номер | тикер</i>: твои ценовые алерты
+                    /last <i>[n]</i>: последние сигналы
                     <i>Что с BTC?</i> Вопрос можно задать обычными словами, без команды
                     <i>Сообщи, если ETH упадёт на 5%</i>: алерт тоже
-                    /why <i>тикер</i> — последнее событие монеты простыми словами
-                    /stats <i>[дни]</i> — что делала цена после каждого вида сигнала
-                    /status — что скринер видит прямо сейчас
-                    /digest — сутки: самые резкие движения, ликвидации, стены
-                    /weekly <i>on | off</i> — итог недели по избранному по понедельникам
-                    /lang <i>ru | en</i> — язык бота
-                    /invite — ссылка, чтобы позвать друга
-                    /stop, /start — пауза и возобновление
+                    /why <i>тикер</i>: последнее событие монеты простыми словами
+                    /stats <i>[дни]</i>: что делала цена после каждого вида сигнала
+                    /status: что скринер видит прямо сейчас
+                    /digest: сутки: самые резкие движения, ликвидации, стены
+                    /weekly <i>on | off</i>: итог недели по избранному по понедельникам
+                    /lang <i>ru | en</i>: язык бота
+                    /invite: ссылка, чтобы позвать друга
+                    /paysupport <i>вопрос</i>: про оплату
+                    /stop, /start: остановить и вернуть сигналы, настройки сохранятся
+                    /forget: удалить всё, что я о тебе храню
 
                     <i>Рыночные данные, не прогноз и не финансовый совет.</i>""";
         }
@@ -149,6 +214,7 @@ final class BotTexts {
                 /on <i>type</i>, /off <i>type</i> - e.g. /off funding, /on all
                 /threshold <i>type value</i> - e.g. /threshold pump 3, /threshold pump default
                 /mute <i>30m | 2h | 1d | off</i> - pause delivery
+                /quiet <i>23-8 | off</i> - hours without signals
                 /watch <i>symbol</i>, /unwatch <i>symbol</i>, /watchlist
                 /scope <i>all | watchlist</i> - which symbols you get signals for
                 /alert <i>symbol price</i> - tell me once when the price gets there, e.g. /alert BTC 85000
@@ -163,7 +229,9 @@ final class BotTexts {
                 /weekly <i>on | off</i> - a summary of your watchlist's week, on Mondays
                 /lang <i>en | ru</i> - the bot's language
                 /invite - a link to bring a friend
-                /stop, /start - pause and resume signals
+                /paysupport <i>question</i> - about a payment
+                /stop, /start - stop signals and bring them back, settings are kept
+                /forget - delete everything I keep about you
 
                 <i>Market data, not a forecast and not financial advice.</i>""";
     }

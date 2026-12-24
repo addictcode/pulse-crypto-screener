@@ -1,0 +1,12 @@
+databaseChangeLog:
+  - changeSet:
+      id: 028-premium-refund
+      author: pulse
+      comment: >
+        When the Stars of a payment were given back. The row stays: it is the record of the payment,
+        and it keeps a repeated delivery of either message harmless.
+      changes:
+        - addColumn:
+            tableName: premium_payment
+            columns:
+              - column: { name: refunded_at, type: timestamp with time zone }

@@ -8,9 +8,15 @@ package dev.pulse.telegram;
  * @param preCheckout Telegram asks whether to take the Stars for an invoice; null otherwise
  * @param payment     the Stars were taken (a message carrying successful_payment); null otherwise
  * @param callback    a button under one of the bot's messages was pressed; null otherwise
+ * @param refund      the Stars of a payment went back (a message carrying refunded_payment); null otherwise
  */
 record TelegramUpdate(long updateId, long chatId, String text, String username, String language, PreCheckout preCheckout,
-                      Payment payment, Callback callback) {
+                      Payment payment, Callback callback, Payment refund) {
+
+    TelegramUpdate(long updateId, long chatId, String text, String username, String language, PreCheckout preCheckout,
+                   Payment payment, Callback callback) {
+        this(updateId, chatId, text, username, language, preCheckout, payment, callback, null);
+    }
 
     TelegramUpdate(long updateId, long chatId, String text, String username) {
         this(updateId, chatId, text, username, null, null, null, null);

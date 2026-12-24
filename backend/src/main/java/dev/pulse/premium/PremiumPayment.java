@@ -39,6 +39,18 @@ class PremiumPayment {
     @Column(name = "active_until", nullable = false)
     private Instant activeUntil;
 
+    /** When the Stars were given back; null for a payment that stands. */
+    @Column(name = "refunded_at")
+    private Instant refundedAt;
+
+    void refund(Instant at) {
+        refundedAt = at;
+    }
+
+    void endAt(Instant end) {
+        activeUntil = end;
+    }
+
     PremiumPayment(long telegramChatId, String chargeId, int stars, Instant paidAt, Instant activeUntil) {
         this.telegramChatId = telegramChatId;
         this.chargeId = chargeId;

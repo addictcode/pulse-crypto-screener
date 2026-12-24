@@ -55,18 +55,18 @@ final class AlertCommands {
                     a.id(), Text.base(a.symbol()), a.above() ? w(ru, "above", "выше") : w(ru, "below", "ниже"), Text.price(a.level()), away));
         }
         return text.append(w(ru, "</pre>/unalert <i>number</i> removes one, /unalert <i>symbol</i> all for a pair.",
-                "</pre>/unalert <i>номер</i> убирает один, /unalert <i>тикер</i> — все по паре.")).toString();
+                "</pre>/unalert <i>номер</i> убирает один, /unalert <i>тикер</i> уберёт все по паре.")).toString();
     }
 
     String remove(long userId, String arg, boolean ru) {
         if (arg == null) {
             throw new IllegalArgumentException(w(ru, "Which one? /unalert 12 by number, or /unalert BTC for a whole pair. /alerts lists them.",
-                    "Какой? /unalert 12 по номеру или /unalert BTC для всей пары. Список — /alerts."));
+                    "Какой? /unalert 12 по номеру или /unalert BTC для всей пары. Список: /alerts."));
         }
         if (arg.length() <= 18 && arg.chars().allMatch(Character::isDigit)) {
             return alerts.remove(userId, Long.parseLong(arg))
                     ? w(ru, "Alert " + arg + " removed.", "Алерт " + arg + " убран.")
-                    : w(ru, "No alert number " + arg + ". /alerts lists them.", "Алерта с номером " + arg + " нет. Список — /alerts.");
+                    : w(ru, "No alert number " + arg + ". /alerts lists them.", "Алерта с номером " + arg + " нет. Список: /alerts.");
         }
         String symbol = symbols.find(arg, ru);
         int removed = alerts.removeFor(userId, symbol);

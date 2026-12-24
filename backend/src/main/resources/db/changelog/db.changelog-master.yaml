@@ -41,3 +41,9 @@ databaseChangeLog:
       file: db/changelog/changes/020-premium-charge-length.yaml
   - include:
       file: db/changelog/changes/021-digest-day.yaml
+  - include:
+      file: db/changelog/changes/028-premium-refund.yaml
+  - include:
+      file: db/changelog/changes/029-payment-inbox.yaml
+  - include:
+      file: db/changelog/changes/030-quiet-hours.yaml

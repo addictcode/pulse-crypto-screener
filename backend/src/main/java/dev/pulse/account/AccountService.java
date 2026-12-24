@@ -7,6 +7,7 @@ import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -31,6 +32,46 @@ public class AccountService {
     @Transactional
     public UserAccount telegramUser(long chatId) {
         return users.findByTelegramChatId(chatId).orElseGet(() -> users.save(UserAccount.forTelegram(chatId)));
+    }
+
+    /** Someone who wrote to the bot without /start: may set things up, gets no signals until /start. */
+    @Transactional
+    public UserAccount visitor(long chatId) {
+        return users.findByTelegramChatId(chatId).orElseGet(() -> {
+            UserAccount user = UserAccount.forTelegram(chatId);
+            user.setSubscribed(false);
+            return users.save(user);
+        });
+    }
+
+    /** The account of a chat, if it has one. Never creates it: after /forget there must be nothing. */
+    @Transactional(readOnly = true)
+    public Optional<UserAccount> find(long chatId) {
+        return users.findByTelegramChatId(chatId);
+    }
+
+    /**
+     * Deletes the account with everything that belongs to it: the preferences, the watchlist and the
+     * alerts go with the row (foreign keys with a cascade). Payments are kept apart and stay.
+     *
+     * @return the id the account had, empty when there was none
+     */
+    @Transactional
+    public Optional<Long> forget(long chatId) {
+        Optional<UserAccount> user = users.findByTelegramChatId(chatId);
+        user.ifPresent(users::delete);
+        return user.map(UserAccount::getId);
+    }
+
+    @Transactional
+    public void setQuiet(long userId, QuietHours quiet) {
+        users.findById(userId).orElseThrow().setQuiet(quiet);
+    }
+
+    /** Whether signals may be sent to this chat right now: asked again for those that had to wait. */
+    @Transactional(readOnly = true)
+    public boolean receiving(long chatId, Instant now) {
+        return users.findByTelegramChatId(chatId).filter(u -> u.isSubscribed() && !u.silentAt(now)).isPresent();
     }
 
     /** Everyone who still wants signals. */
@@ -72,12 +113,16 @@ public class AccountService {
         telegramUser(chatId).setWeekly(on);
     }
 
-    /** Subscribers who want the weekly summary and have not had one in the last six days. */
+    /**
+     * Subscribers who want the weekly summary and have not had one in the last six days. In someone's
+     * quiet hours they are not due yet.
+     */
     @Transactional(readOnly = true)
     public List<UserAccount> weeklyDue(Instant now) {
         Instant before = now.minus(Duration.ofDays(6));
         return users.findByTelegramChatIdIsNotNullAndSubscribedTrue().stream()
                 .filter(UserAccount::isWeekly)
+                .filter(u -> u.getQuiet() == null || !u.getQuiet().covers(now))
                 .filter(u -> u.getWeeklySentAt() == null || u.getWeeklySentAt().isBefore(before))
                 .toList();
     }
@@ -96,6 +141,11 @@ public class AccountService {
     @Transactional
     public void unsubscribe(long chatId) {
         users.findByTelegramChatId(chatId).ifPresent(user -> user.setSubscribed(false));
+    }
+
+    @Transactional(readOnly = true)
+    public boolean subscribed(long userId) {
+        return users.findById(userId).filter(UserAccount::isSubscribed).isPresent();
     }
 
     @Transactional(readOnly = true)
@@ -179,6 +229,6 @@ public class AccountService {
                 .map(WatchlistItem::getSymbol)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
         return new DeliverySettings(user.getId(), user.getTelegramChatId(), user.getMutedUntil(), user.isWatchlistOnly(),
-                symbols, disabled, thresholds, user.getLang());
+                symbols, disabled, thresholds, user.getLang(), user.getQuiet());
     }
 }

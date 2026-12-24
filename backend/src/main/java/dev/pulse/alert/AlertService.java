@@ -92,6 +92,11 @@ public class AlertService {
         return found.size();
     }
 
+    /** The person and their alerts are gone from the database: stop watching the prices for them. */
+    public void forgotten(long userId) {
+        waiting.values().removeIf(alert -> alert.userId() == userId);
+    }
+
     /** @return the alerts marked now: without those removed or already fired in the meantime */
     @Transactional
     public Set<Long> markFired(Collection<Long> ids, Instant at) {

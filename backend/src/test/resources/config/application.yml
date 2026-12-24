@@ -4,3 +4,6 @@ pulse:
     enabled: false
   setups:
     enabled: false
+  telegram:
+    # tests fire many signals at one chat; the pace itself is in PaceTest
+    pace-gap: 0
