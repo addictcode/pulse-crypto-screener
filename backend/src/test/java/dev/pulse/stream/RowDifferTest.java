@@ -46,6 +46,6 @@ class RowDifferTest {
 
     private static SymbolMetrics row(double price, Double funding) {
         return new SymbolMetrics("WIFUSDT", price, 0.1, 0.2, 0.3, 0.4, 9.6, 1.1, 0.9, 1e9, 1.2, 1.4, funding,
-                1L, 4e8, 1.5, 0);
+                1L, 4e8, 1.5, 0, null);
     }
 }

@@ -134,3 +134,11 @@ test('the first screen leads to the feed, and the proof gives the real numbers',
   await expect(proof).toContainText('does not tell you where the price goes');
   await expect(proof.locator('a[href="record/"]')).toBeVisible();
 });
+
+test('the landing says how lively the market is, in a word and a number', async ({ page }) => {
+  await fakeBackend(page);
+  await page.goto('/');
+  await expect(page.locator('#s-live')).toHaveText('lively ×1.4', { timeout: 20_000 });
+  await page.goto('/ru/');
+  await expect(page.locator('#s-live')).toHaveText('оживлённо ×1,4', { timeout: 20_000 });
+});

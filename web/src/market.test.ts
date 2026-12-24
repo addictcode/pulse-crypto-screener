@@ -5,7 +5,7 @@ import type { Signal, SymbolMetrics, Wall } from './types';
 
 const row = (symbol: string, price: number): SymbolMetrics => ({
   symbol, price, ch1m: 0, ch5m: 0, ch15m: 0, ch1h: 0, ch24h: 1, high24h: price, low24h: price, vol24h: 1e9,
-  surge: 1, natr: 1, funding: 0.01, nextFunding: 0, oi: 1e8, oiCh15m: 0, liq5m: 0,
+  surge: 1, natr: 1, funding: 0.01, nextFunding: 0, oi: 1e8, oiCh15m: 0, liq5m: 0, live: 1,
 });
 
 const signal = (id: number, time: number): Signal => ({

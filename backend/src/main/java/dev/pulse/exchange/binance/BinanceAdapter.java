@@ -91,6 +91,7 @@ public class BinanceAdapter implements ExchangeAdapter {
             refreshFundingIntervals();
             loadHistory();
             loadOpenInterestHistory();
+            loadDayHistory();
             pollOpenInterest();
             // the depth feed waits for this: its snapshots are expensive and should not compete with history
             events.publishEvent(new BinanceBootstrapped());
@@ -142,6 +143,24 @@ public class BinanceAdapter implements ExchangeAdapter {
             } catch (ExecutionException e) {
                 // already logged inside the task
             }
+        }
+    }
+
+    /** What an hour of each pair usually is: without it "waking up" would be empty for the first half a day. */
+    private void loadDayHistory() {
+        List<Future<?>> pending = new ArrayList<>();
+        for (Instrument instrument : instruments) {
+            pending.add(workers.submit(() -> loadDay(instrument.symbol())));
+        }
+        awaitAll(pending);
+        log.info("Binance: a day of history loaded");
+    }
+
+    private void loadDay(String symbol) {
+        try {
+            sink.onDayHistory(symbol, rest.dayKlines(symbol));
+        } catch (RuntimeException e) {
+            log.debug("Binance: a day of klines for {} failed: {}", symbol, e.getMessage());
         }
     }
 
@@ -210,7 +229,7 @@ public class BinanceAdapter implements ExchangeAdapter {
         connections.forEach(c -> c.restartIfStale(config.staleAfter()));
     }
 
-    /** Pairs filled in from REST per round: 40 × weight 2 every 20 s is 240 of the 2400 a minute. */
+    /** Pairs filled in from REST per round: 40 × weight 4 every 20 s is 480 of the 2400 a minute. */
     static final int GAPS_PER_ROUND = 40;
 
     /**
@@ -235,6 +254,7 @@ public class BinanceAdapter implements ExchangeAdapter {
                 } catch (RuntimeException e) {
                     log.debug("Binance: refilling klines for {} failed: {}", symbol, e.getMessage());
                 }
+                loadDay(symbol); // the outage may have been longer than the minutes above reach
             }));
         }
         awaitAll(pending);

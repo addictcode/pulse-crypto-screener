@@ -82,7 +82,7 @@ class AskServiceIT {
     void withoutTheModelEveryQuestionStillHasAnAnswer() {
         for (boolean ru : new boolean[] {true, false}) {
             for (String q : List.of("что с INIT?", "why is INIT moving", "фандинг INIT", "volume of INIT", "ликвидации INIT", "open interest INIT", "вырастет ли INIT?",
-                    "крупные заявки INIT", "что бывает после дампа?", "сообщи, если INIT упадёт на 5%", "что растёт?", "что падает?", "что с рынком?", "где объём?",
+                    "крупные заявки INIT", "что бывает после дампа?", "сообщи, если INIT упадёт на 5%", "что оживает?", "оживает ли INIT?", "что растёт?", "что падает?", "что с рынком?", "где объём?",
                     "кого ликвидировало?", "какой фандинг?", "alert", "уровни", "стих про кота", "что с NOPE?", "")) {
                 Answer a = configured.ask(q, null, ru, someone, true);
                 assertThat(a.ai()).isFalse();

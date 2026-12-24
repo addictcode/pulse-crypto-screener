@@ -98,7 +98,7 @@ public class AskService {
             // a listed pair without a price yet is answered like a coin Pulse does not have
             Question asked = question.symbol() == null ? question
                     : new Question(question.text(), Topic.UNKNOWN, null, dev.pulse.signal.Text.base(question.symbol()), null);
-            return rules.market(asked, market.snapshot(now), market.liquidatedSince(now - CoinFacts.DAY_MS)).offering(false, left(asker));
+            return rules.market(asked, market.snapshot(now), market.liquidatedSince(now - CoinFacts.DAY_MS), market.liveness().orElse(null)).offering(false, left(asker));
         }
         CoinFacts facts = facts(row, now);
         Answer answer = rules.coin(question, facts);

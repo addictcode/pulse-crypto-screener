@@ -8,6 +8,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
+import dev.pulse.market.Candle;
 import dev.pulse.market.Instrument;
 import dev.pulse.market.Liquidation;
 import dev.pulse.market.MarkPriceUpdate;
@@ -101,6 +103,36 @@ class PageControllerTest {
         market.onMarkPrice(new MarkPriceUpdate("WIFUSDT", 1.2, -0.004, now.get(), now.get()));
         now.addAndGet(PageService.TTL_MS);
         assertThat(pages.top("funding", "body", "en", HOST).getBody()).contains("/coin/WIF/");
+    }
+
+    @Test
+    void theWakingListHasPairsWithAnHourTwiceTheirUsual() {
+        assertThat(pages.top("waking", "body", "ru", HOST).getBody()).contains("Данные собираются").doesNotContain("/coin/WIF/");
+
+        MarketStore day = new MarketStore();
+        PageController known = new PageController(new PageService(day, history, now::get));
+        List<String> symbols = List.of("CALMUSDT", "WIDEUSDT", "THINUSDT");
+        day.onInstruments(symbols.stream().map(s -> new Instrument(s, s.replace("USDT", ""), "USDT")).toList());
+        for (String symbol : symbols) {
+            double last = symbol.equals("CALMUSDT") ? 100.5 : 104;
+            day.onDayHistory(symbol, bars(313, 5, 0));
+            day.onCandleHistory(symbol, bars(60, 1, last));
+            day.onTicker(new TickerUpdate(symbol, last, 100, 105, 99, symbol.equals("THINUSDT") ? 1000 : 9e7, now.get()));
+        }
+        assertThat(known.top("waking", "body", "ru", HOST).getBody()).contains("/coin/WIDE/", "К обычному", "×4,", "+4,00%").doesNotContain("CALM", "THIN");
+        assertThat(known.coin("WIDE", "body", "en", HOST).getBody()).contains("Last hour to usual");
+    }
+
+    /** Closes that go 1% up and back every hour, ending now; {@code last}, if given, is where the final bar closes. */
+    private List<Candle> bars(int count, int minutes, double last) {
+        long step = minutes * 60_000L;
+        long end = now.get() / 300_000 * 300_000;
+        List<Candle> out = new ArrayList<>();
+        for (int k = count; k >= 1; k--) {
+            double p = last > 0 ? k == 1 ? last : 100 : k / 12 % 2 == 0 ? 100 : 101;
+            out.add(new Candle(end - k * step, last > 0 ? 100 : p, p, p, p, 1, true));
+        }
+        return out;
     }
 
     @Test

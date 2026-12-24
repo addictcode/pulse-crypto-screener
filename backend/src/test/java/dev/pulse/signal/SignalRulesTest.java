@@ -69,7 +69,7 @@ class SignalRulesTest {
     @Test
     void thinMarketsAreIgnored() {
         SymbolMetrics thin = new SymbolMetrics("DUSTUSDT", 0.01, 0.0, 9.0, 9.0, 9.0, 9.0, null, null,
-                1_000_000, 9.0, 1.0, 0.5, null, null, null, 0);
+                1_000_000, 9.0, 1.0, 0.5, null, null, null, 0, null);
 
         assertThat(evaluate(thin, 0, 0, null)).isEmpty();
     }
@@ -98,7 +98,7 @@ class SignalRulesTest {
     void aMoveFromAPriceOutsideTheDaysRangeIsNotBelieved() {
         // a fresh listing: candles say 0.043 five minutes ago, the exchange's day never went above 0.029
         SymbolMetrics listing = new SymbolMetrics("NEWUSDT", 0.02817, 0.0, -35.0, -35.0, -35.0, -2.3, 0.029, 0.027,
-                1_180_000_000, 1.0, 1.4, 0.01, null, null, null, 0);
+                1_180_000_000, 1.0, 1.4, 0.01, null, null, null, 0, null);
 
         assertThat(evaluate(listing, 0, 0, null)).noneMatch(s -> s.type() == SignalType.DUMP);
     }
@@ -116,6 +116,6 @@ class SignalRulesTest {
 
     private static SymbolMetrics row(double ch5m, double surge, double oiCh15m, double funding) {
         return new SymbolMetrics("WIFUSDT", 0.8421, 0.1, ch5m, 1.0, 2.0, 9.62, 0.86, 0.77,
-                1_180_000_000, surge, 1.4, funding, null, 412_000_000.0, oiCh15m, 0);
+                1_180_000_000, surge, 1.4, funding, null, 412_000_000.0, oiCh15m, 0, null);
     }
 }

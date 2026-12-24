@@ -11,6 +11,9 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import dev.pulse.signal.HourAfter;
+import dev.pulse.signal.SignalType;
+
 import dev.pulse.depth.BookView;
 import dev.pulse.depth.WallDetector;
 import tools.jackson.databind.JsonNode;
@@ -41,17 +44,20 @@ class ParityTest {
         ObjectNode built = mapper.createObjectNode();
         built.set("metrics", metrics(fixture.path("metrics")));
         built.set("walls", walls(fixture.path("walls")));
+        built.set("liveness", liveness(fixture.path("liveness")));
         // through text and back: values put as objects become the same nodes the file reads into
         JsonNode computed = mapper.readTree(mapper.writeValueAsString(built));
 
         if ("1".equals(System.getenv("PULSE_PARITY_WRITE"))) {
             ((ObjectNode) fixture.get("metrics")).set("expected", computed.get("metrics"));
             ((ObjectNode) fixture.get("walls")).set("expected", computed.get("walls"));
+            ((ObjectNode) fixture.get("liveness")).set("expected", computed.get("liveness"));
             Files.writeString(FIXTURE, mapper.writeValueAsString(fixture) + "\n");
             return;
         }
         assertSame(computed.get("metrics"), fixture.path("metrics").path("expected"), "metrics");
         assertSame(computed.get("walls"), fixture.path("walls").path("expected"), "walls");
+        assertSame(computed.get("liveness"), fixture.path("liveness").path("expected"), "liveness");
     }
 
     private ObjectNode metrics(JsonNode in) {
@@ -79,6 +85,32 @@ class ParityTest {
         for (Candle b : MetricsCalculator.toBuckets(candles, 5)) {
             buckets.addObject().put("openTime", b.openTime()).put("open", b.open()).put("high", b.high())
                     .put("low", b.low()).put("close", b.close()).put("quoteVolume", b.quoteVolume());
+        }
+        return out;
+    }
+
+    /** The usual hour, the pair's and the market's liveness, and the multiples told next to signals. */
+    private ObjectNode liveness(JsonNode in) {
+        ObjectNode out = mapper.createObjectNode();
+        Double usual = MetricsCalculator.usualHourMove(closes(in.path("closes")));
+        out.putPOJO("usual", usual);
+        out.putPOJO("tooShort", MetricsCalculator.usualHourMove(closes(in.path("short"))));
+        out.putPOJO("live", MetricsCalculator.liveness(in.path("ch1h").asDouble(), usual));
+        ArrayNode moods = out.putArray("moods");
+        for (JsonNode m : in.path("moods")) {
+            moods.add(Liveness.mood(m.get(0).asDouble(), m.get(1).isNull() ? null : Liveness.Mood.valueOf(m.get(1).asString())).name());
+        }
+        ObjectNode after = out.putObject("hourAfter");
+        for (SignalType type : SignalType.values()) {
+            after.putPOJO(type.name(), HourAfter.times(type));
+        }
+        return out;
+    }
+
+    private static double[] closes(JsonNode in) {
+        double[] out = new double[in.size()];
+        for (int i = 0; i < out.length; i++) {
+            out[i] = in.get(i).isNull() ? Double.NaN : in.get(i).asDouble();
         }
         return out;
     }

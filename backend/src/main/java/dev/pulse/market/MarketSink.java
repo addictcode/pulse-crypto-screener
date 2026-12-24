@@ -18,6 +18,10 @@ public interface MarketSink {
 
     void onCandleHistory(String symbol, List<Candle> candles);
 
+    /** Five-minute candles of the last day: what an hour of this pair usually looks like. */
+    default void onDayHistory(String symbol, List<Candle> candles) {
+    }
+
     void onOpenInterest(String symbol, double contracts, long time);
 
     void onLiquidation(Liquidation liquidation);

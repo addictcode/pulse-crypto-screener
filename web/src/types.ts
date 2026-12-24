@@ -20,6 +20,15 @@ export interface SymbolMetrics {
   oi: number | null;
   oiCh15m: number | null;
   liq5m: number;
+  /** The size of the last hour's move against this pair's usual hour: 2 is twice as far. */
+  live: number | null;
+}
+
+/** Mirror of dev.pulse.market.Liveness: the whole market's last hour against a usual one. */
+export interface Liveness {
+  times: number;
+  mood: 'CALM' | 'USUAL' | 'LIVELY';
+  pairs: number;
 }
 
 export interface Liquidation {

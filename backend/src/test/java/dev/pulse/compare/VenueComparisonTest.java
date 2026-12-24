@@ -32,6 +32,6 @@ class VenueComparisonTest {
     }
 
     private static SymbolMetrics home(double price, Double funding, Double oi) {
-        return new SymbolMetrics("WIFUSDT", price, 0.0, 0.0, 0.0, 0.0, 0.0, price, price, 1e9, 1.0, 1.0, funding, 0L, oi, 0.0, 0);
+        return new SymbolMetrics("WIFUSDT", price, 0.0, 0.0, 0.0, 0.0, 0.0, price, price, 1e9, 1.0, 1.0, funding, 0L, oi, 0.0, 0, null);
     }
 }

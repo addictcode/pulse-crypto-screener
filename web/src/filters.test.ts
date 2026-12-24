@@ -5,7 +5,7 @@ import type { SymbolMetrics, VenueGap, Wall } from './types';
 
 const row = (over: Partial<SymbolMetrics> = {}): SymbolMetrics => ({
   symbol: 'WIFUSDT', price: 1, ch1m: 0, ch5m: 2.5, ch15m: 1, ch1h: -4, ch24h: 12, high24h: 1, low24h: 1, vol24h: 250e6,
-  surge: 3.2, natr: 1.1, funding: -0.05, nextFunding: 0, oi: 1e8, oiCh15m: null, liq5m: 400_000, ...over,
+  surge: 3.2, natr: 1.1, funding: -0.05, nextFunding: 0, oi: 1e8, oiCh15m: null, liq5m: 400_000, live: 1, ...over,
 });
 const wall = { distance: -0.4 } as Wall;
 const gap = { spread8h: -0.06 } as VenueGap;

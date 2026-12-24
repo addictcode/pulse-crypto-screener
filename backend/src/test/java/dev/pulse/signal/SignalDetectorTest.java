@@ -80,6 +80,6 @@ class SignalDetectorTest {
     }
 
     private static SymbolMetrics pumped(String symbol) {
-        return new SymbolMetrics(symbol, 0.8421, 0.1, 5.0, 1.0, 2.0, 9.62, 0.86, 0.77, 1_180_000_000, 1.0, 1.4, 0.01, null, 412_000_000.0, 0.0, 0);
+        return new SymbolMetrics(symbol, 0.8421, 0.1, 5.0, 1.0, 2.0, 9.62, 0.86, 0.77, 1_180_000_000, 1.0, 1.4, 0.01, null, 412_000_000.0, 0.0, 0, null);
     }
 }

@@ -101,6 +101,7 @@ public class FakeExchange implements ExchangeAdapter {
         sink.onInstruments(instruments);
         for (int i = 0; i < symbolCount; i++) {
             sink.onCandleHistory(instruments.get(i).symbol(), history(i, now));
+            sink.onDayHistory(instruments.get(i).symbol(), day(i, now));
             sink.onTicker(ticker(i, now));
         }
         for (int i = 0; i < bookCount; i++) {
@@ -126,6 +127,19 @@ public class FakeExchange implements ExchangeAdapter {
         }
         price[i] = p;
         candle[i] = new Candle(minute, p, p, p, p, 0, false);
+        return bars;
+    }
+
+    /** The day before the minutes above, walked back from where they began. */
+    private List<Candle> day(int i, long now) {
+        List<Candle> bars = new ArrayList<>();
+        long step = 5 * MINUTE;
+        double p = price[i];
+        for (int k = 1; k <= 313; k++) {
+            double before = p * (1 + (random.nextDouble() - 0.5) * 0.008);
+            bars.addFirst(new Candle((now / step - k) * step, before, Math.max(p, before), Math.min(p, before), p, volume24h[i] / 288, true));
+            p = before;
+        }
         return bars;
     }
 

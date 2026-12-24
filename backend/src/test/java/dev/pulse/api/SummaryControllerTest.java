@@ -46,7 +46,7 @@ class SummaryControllerTest {
     void market() {
         when(store.snapshot(anyLong())).thenReturn(List.of(new SymbolMetrics(
                 "BTCUSDT", 83_000, 0.1, 0.4, 0.6, 1.1, -1.2, 84_000.0, 82_000.0, 12e9,
-                1.3, 0.8, 0.01, 1L, 6e9, 0.4, 0)));
+                1.3, 0.8, 0.01, 1L, 6e9, 0.4, 0, null)));
         when(store.recentLiquidations(anyInt())).thenReturn(List.of());
         when(density.latest()).thenReturn(new DensityScanner.DensityState(5, List.of(
                 new Wall("BTCUSDT", BookSide.BID, 82_500, 40, -0.6, 8, 120, null),

@@ -3,6 +3,8 @@ package dev.pulse.market;
 /**
  * One screener row as the frontend sees it. Percent values are already in percent
  * (1.5 means +1.5%), {@code null} means "not enough history yet".
+ *
+ * @param live the size of the last hour's move against this pair's usual hour: 2 is twice as far
  */
 public record SymbolMetrics(
         String symbol,
@@ -21,5 +23,6 @@ public record SymbolMetrics(
         Long nextFunding,
         Double oi,
         Double oiCh15m,
-        double liq5m) {
+        double liq5m,
+        Double live) {
 }

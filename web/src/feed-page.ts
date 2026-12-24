@@ -8,7 +8,7 @@ import { base, tone } from './format';
 import { t } from './i18n';
 import { Market } from './market';
 import { myCoins } from './my-coins';
-import { percentText, priceText } from './plain-number';
+import { comma, percentText, priceText } from './plain-number';
 import { mountStaleBanner } from './stale';
 import { load, save } from './storage';
 
@@ -99,6 +99,13 @@ market.snapshot.on(() => {
 market.connectionChanged.on((state) => {
   failed = state === 'reconnecting';
   if (!filled) render();
+});
+market.livenessChanged.on((l) => {
+  const n = l ? comma(l.times.toFixed(1)) : '';
+  $('fd-live').textContent = !l ? ''
+    : l.mood === 'CALM' ? t('The market is calm: ×{n} to a usual hour', { n })
+    : l.mood === 'LIVELY' ? t('The market is lively: ×{n} to a usual hour', { n })
+    : t('The market is as usual: ×{n} to a usual hour', { n });
 });
 market.newSignals.on(arrived);
 market.newTape.on(arrived);

@@ -2,7 +2,7 @@ import { t } from './i18n';
 import type { SymbolMetrics, VenueGap, Wall } from './types';
 
 export type Metric =
-  | 'ch5m' | 'ch15m' | 'ch1h' | 'ch24h' | 'vol24h' | 'surge' | 'natr' | 'funding' | 'oiCh15m' | 'liq5m' | 'wall' | 'fgap';
+  | 'ch5m' | 'ch15m' | 'ch1h' | 'ch24h' | 'vol24h' | 'surge' | 'live' | 'natr' | 'funding' | 'oiCh15m' | 'liq5m' | 'wall' | 'fgap';
 
 /** `abs` compares the size of the number whatever its sign: "moved at least 3% either way". */
 export type Op = 'gte' | 'lte' | 'abs';
@@ -39,6 +39,7 @@ export const METRICS: MetricInfo[] = [
   { id: 'ch24h', label: t('Change 24h'), unit: '%', scale: 1 },
   { id: 'vol24h', label: t('Volume 24h'), unit: '$M', scale: 1e6 },
   { id: 'surge', label: t('Volume surge'), unit: '×', scale: 1 },
+  { id: 'live', label: t('Last hour to usual'), unit: '×', scale: 1 },
   { id: 'natr', label: 'NATR', unit: '%', scale: 1 },
   { id: 'funding', label: t('Funding'), unit: '%', scale: 1 },
   { id: 'oiCh15m', label: t('OI change 15m'), unit: '%', scale: 1 },
@@ -55,7 +56,7 @@ const scaleOf = (metric: Metric) => METRICS.find((m) => m.id === metric)?.scale 
 export function metricValue(metric: Metric, row: SymbolMetrics, wall: Wall | null, gap: VenueGap | undefined): number | null {
   if (metric === 'wall') return wall ? Math.abs(wall.distance) : null;
   if (metric === 'fgap') return gap?.spread8h ?? null;
-  return row[metric];
+  return row[metric] ?? null;
 }
 
 /** Every rule holds. A pair with a figure still unknown does not pass: no data is not a match. */
