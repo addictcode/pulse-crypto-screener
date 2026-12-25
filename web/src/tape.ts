@@ -1,4 +1,4 @@
-import { base, hms, pct, usd } from './format';
+import { base, escapeHtml, hms, pct, usd } from './format';
 import { t } from './i18n';
 import { signalDetail, signalTitle } from './signal-text';
 import type { Market } from './market';
@@ -117,13 +117,9 @@ export function tapeLabel(t: TapeItem): { label: string; value: string; tone: 'u
 
 export function tapeRow(t: TapeItem) {
   const { label, value, tone } = tapeLabel(t);
-  return `<li class="tape-row" data-sym="${t.symbol}"><time>${hms(t.time)}</time><span class="s">${base(t.symbol)}</span><span class="badge ${tone}">${label}</span><span class="v ${tone}">${value}</span></li>`;
+  return `<li class="tape-row" data-sym="${escapeHtml(t.symbol)}"><time>${hms(t.time)}</time><span class="s">${escapeHtml(base(t.symbol))}</span><span class="badge ${tone}">${label}</span><span class="v ${tone}">${value}</span></li>`;
 }
 
 export function alertRow(s: Signal) {
-  return `<li class="tape-row alert" data-sym="${s.symbol}" title="${escape(signalDetail(s))}"><time>${hms(s.time)}</time><span class="s">${base(s.symbol)}</span><span class="badge ${ALERT_TONE[s.type]}">${t('Alert')}</span><span class="v">${escape(signalTitle(s))}</span></li>`;
-}
-
-function escape(text: string) {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return `<li class="tape-row alert" data-sym="${escapeHtml(s.symbol)}" title="${escapeHtml(signalDetail(s))}"><time>${hms(s.time)}</time><span class="s">${escapeHtml(base(s.symbol))}</span><span class="badge ${ALERT_TONE[s.type]}">${t('Alert')}</span><span class="v">${escapeHtml(signalTitle(s))}</span></li>`;
 }

@@ -5,7 +5,7 @@
 #   deploy/home.sh url       only show the current address
 #   deploy/home.sh publish   point the permanent link (GitHub Pages) at the current address
 #   deploy/home.sh publish https://NAME.duckdns.org   point it at the server after the move
-#                            (a domain of your own: add it to the check in index.html first)
+#                            (a domain of your own: name it in OWN_DOMAIN in index.html first)
 #   deploy/home.sh watch     keep it online: restart a dead tunnel and republish, until Ctrl+C
 #   deploy/home.sh autostart      run watch by itself whenever this user is logged in (macOS)
 #   deploy/home.sh autostart-off  undo that
@@ -54,19 +54,23 @@ heartbeat() {
 }
 
 publish() {
-  local address=$1 repo sha rule
+  local address=$1 repo sha rule page own
   # The page on GitHub Pages follows only the addresses its own check lets through; anything else
   # would quietly send people to the demo. The rule is read from the page, so a domain of your own
-  # is added in one place, index.html, and has to be on main before it is published.
-  rule=$(git show origin/main:index.html | sed -nE 's#.*!/(\^https:.*\$)/\.test\(address\).*#\1#p' | sed 's#\\/#/#g')
+  # is named in one place, OWN_DOMAIN in index.html, and has to be on main before it is published.
+  page=$(git show origin/main:index.html)
+  own=$(sed -nE "s#^ *const OWN_DOMAIN = '([a-z0-9.-]*)';.*#\\1#p" <<< "$page")
+  rule=$(sed -nE 's#.*!/(\^https:.*\$)/\.test\(address\).*#\1#p' <<< "$page" | sed 's#\\/#/#g')
   if [ -z "$rule" ]; then
     echo "the address check in index.html (origin/main) was not found, not published" >&2
     return 1
   fi
-  if ! [[ "$address" =~ $rule ]] || [[ "$address" == https://api.trycloudflare.com ]]; then
+  if [ -n "$own" ] && [ "$address" = "https://$own" ]; then
+    : # the owner's domain, named exactly
+  elif ! [[ "$address" =~ $rule ]] || [[ "$address" == https://api.trycloudflare.com ]]; then
     echo "not an address the permanent link follows: $address" >&2
     echo "index.html on main allows: $rule" >&2
-    echo "for a domain of your own, add it to that line, merge, git fetch, and publish again" >&2
+    echo "for a domain of your own, put it in OWN_DOMAIN there, merge, git fetch, and publish again" >&2
     return 1
   fi
   if ! command -v gh >/dev/null || ! repo=$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null); then

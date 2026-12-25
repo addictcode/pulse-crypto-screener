@@ -174,6 +174,8 @@ export type StreamMessage =
   | { type: 'snapshot'; ts: number; rows: SymbolMetrics[]; liquidations: Liquidation[] }
   /** Changed fields only (plus the symbol); now and then whole rows. */
   | { type: 'delta'; ts: number; rows: Array<Partial<SymbolMetrics> & { symbol: string }> }
+  /** Pairs the exchange delisted. */
+  | { type: 'gone'; symbols: string[] }
   | { type: 'liquidations'; items: Liquidation[] }
   | { type: 'sparklines'; series: Record<string, number[]> }
   | { type: 'walls'; ts: number; walls: Wall[]; coverage: Record<string, number> }

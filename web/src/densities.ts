@@ -1,4 +1,4 @@
-import { age, base, eatTime, pct, px, usd } from './format';
+import { age, base, eatTime, escapeHtml, pct, px, usd } from './format';
 import { t } from './i18n';
 import type { Market } from './market';
 import { load, save } from './storage';
@@ -147,7 +147,7 @@ export class Densities {
       parts.push(`<circle class="${cls}" data-i="${i}" cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="${r.toFixed(1)}" fill-opacity="${opacity.toFixed(2)}"/>`);
 
       if (!labelled.has(w.symbol) && (labels.length < (width < PHONE_WIDTH ? PHONE_LABELS : MAX_LABELS) || w.symbol === this.selected)) {
-        const text = base(w.symbol);
+        const text = escapeHtml(base(w.symbol));
         const tw = text.length * 6.6;
         const right = bx + r + 4;
         const left = bx - r - 4 - tw;
@@ -171,8 +171,8 @@ export class Densities {
     $('wl-rows').innerHTML = rows.length
       ? rows
           .map(
-            (w) => `<tr data-sym="${w.symbol}"${w.symbol === this.selected ? ' class="is-selected"' : ''}>
-              <td class="sym">${base(w.symbol)}</td>
+            (w) => `<tr data-sym="${escapeHtml(w.symbol)}"${w.symbol === this.selected ? ' class="is-selected"' : ''}>
+              <td class="sym">${escapeHtml(base(w.symbol))}</td>
               <td class="${w.side === 'BID' ? 'up' : 'down'}">${w.side === 'BID' ? t('Bid') : t('Ask')}</td>
               <td>${px(w.price)}</td>
               <td class="${w.size >= 1e6 ? 'strong' : ''}">${usd(w.size)}</td>

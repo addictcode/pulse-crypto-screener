@@ -14,6 +14,8 @@ export class Emitter<T> {
   }
 }
 
+/** As many as the server takes (MarketSocketHandler.MAX_WATCHED). */
+const MAX_WATCHED = 120;
 const RECENT_LIQUIDATIONS = 60;
 export const RECENT_SIGNALS = 100;
 const RECENT_TAPE = 120;
@@ -96,6 +98,14 @@ export class Market {
         this.delta.emit(changes);
         break;
       }
+      case 'gone':
+        for (const symbol of message.symbols) {
+          this.rows.delete(symbol);
+          this.sparklines.delete(symbol);
+        }
+        // the lists draw themselves anew, and a chart of a pair that is no more moves on
+        this.snapshot.emit();
+        break;
       case 'liquidations':
         this.liquidations = [...message.items.slice().reverse(), ...this.liquidations].slice(0, RECENT_LIQUIDATIONS);
         this.newLiquidations.emit(message.items);
@@ -168,6 +178,19 @@ export class Market {
     this.feedAgeAt = Date.now();
   }
 
+  private readonly watchers: Array<() => Iterable<string>> = [];
+
+  /** Names a panel's pairs that must stay live twice a second; the rest may lag five seconds. */
+  watch(symbols: () => Iterable<string>) {
+    this.watchers.push(symbols);
+  }
+
+  /** Every pair some panel shows now, in the panels' order; null when no panel has ever said. */
+  watched(): string[] | null {
+    if (!this.watchers.length) return null;
+    return [...new Set(this.watchers.flatMap((symbols) => [...symbols()]))].slice(0, MAX_WATCHED);
+  }
+
   setLiveness(next: Liveness | null) {
     this.liveness = next;
     this.livenessChanged.emit(next);
@@ -179,81 +202,4 @@ export class Market {
       this.connectionChanged.emit(state);
     }
   }
-}
-
-/** A tab in the background lets its stream go after this long (see connect). */
-export const RELEASE_HIDDEN_MS = 60_000;
-
-/**
- * Keeps one WebSocket to the backend alive. The backend sends a fresh snapshot on every
- * connect, so a reconnect needs no catch-up logic on this side.
- *
- * A tab left in the background (a video watched, the terminal forgotten) closes its stream after
- * a minute and opens it again when looked at: the server has a client limit, and a forgotten tab
- * should not take the place of someone watching. `keepInBackground` says when the stream is needed
- * unseen: price alerts fire exactly in a hidden tab, and a recording must not lose its feed.
- */
-export function connect(market: Market, url: string, keepInBackground: () => boolean = () => false) {
-  let attempt = 0;
-  let socket: WebSocket | null = null;
-  let released = false;
-  let releaseTimer: number | undefined;
-
-  const open = () => {
-    const ws = new WebSocket(url);
-    socket = ws;
-    let served = false;
-    ws.onopen = () => market.setConnection('live');
-    ws.onmessage = (event) => {
-      // a full server accepts the socket and closes it before the snapshot: only data counts as a
-      // working connection, or every refused visitor would knock again twice a second
-      if (!served) {
-        served = true;
-        attempt = 0;
-      }
-      market.apply(JSON.parse(event.data) as StreamMessage);
-    };
-    ws.onclose = (event) => {
-      if (socket !== ws) return;
-      socket = null;
-      market.setConnection('reconnecting');
-      if (released) return;
-      // 1013, try again later: the server is at its client limit; spread the retries out
-      const floor = event.code === 1013 ? 5_000 + Math.random() * 5_000 : 0;
-      const delay = Math.max(floor, Math.min(15_000, 500 * 2 ** attempt++));
-      setTimeout(() => {
-        if (!released && !socket) open();
-      }, delay);
-    };
-  };
-
-  const releaseLater = () => {
-    releaseTimer = window.setTimeout(() => {
-      if (!document.hidden) return;
-      // still needed unseen: ask again in a minute, so it goes once the alert has fired
-      if (keepInBackground()) {
-        releaseLater();
-        return;
-      }
-      released = true;
-      // let go of it at once: if the tab comes back before the close completes, a new one opens
-      const ws = socket;
-      socket = null;
-      ws?.close(1000, 'tab in the background');
-      market.setConnection('reconnecting');
-    }, RELEASE_HIDDEN_MS);
-  };
-
-  document.addEventListener('visibilitychange', () => {
-    clearTimeout(releaseTimer);
-    if (document.hidden) {
-      releaseLater();
-    } else if (released) {
-      released = false;
-      attempt = 0;
-      if (!socket) open();
-    }
-  });
-
-  open();
 }

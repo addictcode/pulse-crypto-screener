@@ -104,4 +104,9 @@ class SummaryControllerTest {
         controller.summary();
         verify(store, times(2)).snapshot(anyLong());
     }
+
+    @Test
+    void aCacheOnTheWayMayKeepTheAnswerWhileTheServerRestarts() {
+        assertThat(controller.summary().getHeaders().getCacheControl()).isEqualTo("max-age=2, public, stale-if-error=60");
+    }
 }

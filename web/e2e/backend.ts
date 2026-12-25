@@ -50,6 +50,8 @@ export interface FakeBackend {
   streams(): number;
   /** How many of those are open now. */
   openStreams(): number;
+  /** The pairs the page said it shows, newest last (Market.watch). */
+  watched: string[][];
 }
 
 /** Call before `page.goto`: answers /api and plays /ws/market. */
@@ -91,11 +93,13 @@ export async function fakeBackend(page: Page, options: { links?: SiteLinks; prem
     if (message.type === 'liquidations') state.liquidations = [...message.items, ...state.liquidations];
     if (message.type === 'walls') state.walls = { ts: message.ts, walls: message.walls, coverage: message.coverage };
   };
-  await page.route('**/api/summary', (route) => route.fulfill({ json: state }));
+  await page.route('**/api/summary', (route) => route.fulfill({ json: { ...state, ts: Date.now() } }));
   let closed = 0;
+  const watched: string[][] = [];
   await page.routeWebSocket(/\/ws\/market$/, (ws) => {
     sockets.push(ws);
     ws.onClose(() => closed++);
+    ws.onMessage((data) => watched.push((JSON.parse(String(data)) as { watch: string[] }).watch));
     const send = (message: StreamMessage) => ws.send(JSON.stringify(message));
     send({ type: 'snapshot', ts: Date.now(), rows: ROWS, liquidations: [] });
     send({ type: 'sparklines', series: Object.fromEntries(ROWS.map((r) => [r.symbol, [1, 1.01, 0.99, 1.02, 1.03]])) });
@@ -193,6 +197,7 @@ export async function fakeBackend(page: Page, options: { links?: SiteLinks; prem
     },
     hits,
     errors,
+    watched,
     streams: () => sockets.length,
     openStreams: () => sockets.length - closed,
   };

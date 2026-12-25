@@ -94,6 +94,7 @@ export class ChartGrid {
         if (cell) this.tick(cell, row);
       }
     });
+    market.watch(() => (this.active ? this.symbols : []));
     market.wallsUpdated.on(() => this.active && this.cells.forEach((c) => this.syncWalls(c)));
     market.snapshot.on(() => this.active && this.reorder(true));
     setInterval(() => this.active && !this.pointerInside && this.reorder(false), 5_000);

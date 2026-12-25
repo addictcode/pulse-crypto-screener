@@ -9,10 +9,12 @@ const PAGES = 'https://addictcode.github.io/pulse-crypto-screener/';
 const TUNNEL = 'https://calm-river-test.trycloudflare.com';
 const REDIRECT = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
 
-async function permalink(page: Page, tunnelUp: boolean, address = TUNNEL) {
+async function permalink(page: Page, tunnelUp: boolean, address = TUNNEL, ownDomain = '') {
+  // the domain the owner would write into the page
+  const html = REDIRECT.replace(/const OWN_DOMAIN = '[^']*'/, `const OWN_DOMAIN = '${ownDomain}'`);
   await page.route(`${PAGES}**`, (route) => {
     const url = new URL(route.request().url());
-    if (url.pathname === '/pulse-crypto-screener/') return route.fulfill({ contentType: 'text/html', body: REDIRECT });
+    if (url.pathname === '/pulse-crypto-screener/') return route.fulfill({ contentType: 'text/html', body: html });
     return route.fulfill({ contentType: 'text/html', body: '<title>demo</title>' });
   });
   await page.route('https://api.github.com/**', (route) => route.fulfill({ body: address }));
@@ -63,3 +65,17 @@ test('an address of any other kind is not followed', async ({ page }) => {
   await page.goto(PAGES);
   await expect(page).toHaveURL(`${PAGES}demo/?ref=direct`);
 });
+
+test('the domain named in the page is followed, and nothing that only looks like it', async ({ page }) => {
+  await permalink(page, true, 'https://pulse.example.com', 'pulse.example.com');
+  await page.goto(PAGES);
+  await expect(page).toHaveURL('https://pulse.example.com/?ref=direct');
+});
+
+for (const other of ['https://pulse.example.com.evil.test', 'https://a.pulse.example.com', 'http://pulse.example.com']) {
+  test(`${other} is not the owner's domain`, async ({ page }) => {
+    await permalink(page, true, other, 'pulse.example.com');
+    await page.goto(PAGES);
+    await expect(page).toHaveURL(`${PAGES}demo/?ref=direct`);
+  });
+}

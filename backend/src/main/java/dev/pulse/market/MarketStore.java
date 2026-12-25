@@ -33,6 +33,7 @@ public class MarketStore implements MarketSink {
     private final Map<String, SymbolState> states = new ConcurrentHashMap<>();
     private final Set<String> dirty = ConcurrentHashMap.newKeySet();
     private final Queue<Liquidation> pendingLiquidations = new ConcurrentLinkedQueue<>();
+    private final Queue<String> pendingDelisted = new ConcurrentLinkedQueue<>();
     private final Deque<Liquidation> recentLiquidations = new ArrayDeque<>();
     private final LiquidationTally tally = new LiquidationTally(System.currentTimeMillis());
     private volatile long outlierLoggedAt;
@@ -45,7 +46,22 @@ public class MarketStore implements MarketSink {
             listed.add(instrument.symbol());
             states.computeIfAbsent(instrument.symbol(), SymbolState::new);
         }
-        states.keySet().retainAll(listed);
+        for (String symbol : List.copyOf(states.keySet())) {
+            if (!listed.contains(symbol)) {
+                states.remove(symbol);
+                pendingDelisted.add(symbol);
+            }
+        }
+    }
+
+    /** Pairs the exchange took away since the previous call; the pages still show them until told. */
+    public List<String> drainDelisted() {
+        List<String> drained = new ArrayList<>();
+        String next;
+        while ((next = pendingDelisted.poll()) != null) {
+            drained.add(next);
+        }
+        return drained;
     }
 
     @Override

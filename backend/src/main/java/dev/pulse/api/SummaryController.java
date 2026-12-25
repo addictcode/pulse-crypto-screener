@@ -1,5 +1,6 @@
 package dev.pulse.api;
 
+import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -8,6 +9,7 @@ import java.util.function.LongSupplier;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,6 +42,11 @@ import tools.jackson.databind.json.JsonMapper;
 public class SummaryController {
 
     static final long TTL_MS = 2_000;
+    /**
+     * A cache on the way may answer a crowd too, and keep answering for a minute while the backend
+     * restarts. The page does not take an old answer for a live one: it looks at {@code ts}.
+     */
+    private static final CacheControl SHARED = CacheControl.maxAge(Duration.ofMillis(TTL_MS)).cachePublic().staleIfError(Duration.ofMinutes(1));
     /** The landing shows walls within this distance of the price, in percent. */
     static final double NEAR_WALLS_PCT = 2.0;
     static final int SIGNALS = 30;
@@ -112,7 +119,7 @@ public class SummaryController {
                 }
             }
         }
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(built.json());
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).cacheControl(SHARED).body(built.json());
     }
 
     Summary build(long now) {

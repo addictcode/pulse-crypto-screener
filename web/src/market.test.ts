@@ -75,4 +75,31 @@ describe('Market', () => {
     expect(market.nearestWall('BTCUSDT')).toBeNull();
     expect(market.coverage.get('WIFUSDT')).toBe(4.2);
   });
+
+  it('names every pair a panel shows once, and says nothing before a panel has spoken', () => {
+    const market = new Market();
+    expect(market.watched()).toBeNull();
+    let grid: string[] = [];
+    market.watch(() => ['BTCUSDT', 'WIFUSDT']);
+    market.watch(() => grid);
+
+    expect(market.watched()).toEqual(['BTCUSDT', 'WIFUSDT']);
+    grid = ['WIFUSDT', 'SOLUSDT'];
+    expect(market.watched()).toEqual(['BTCUSDT', 'WIFUSDT', 'SOLUSDT']);
+    grid = Array.from({ length: 300 }, (_, i) => `P${i}USDT`);
+    expect(market.watched()).toHaveLength(120);
+  });
+
+  it('drops a delisted pair and takes a new one without a new snapshot', () => {
+    const market = new Market();
+    market.apply({ type: 'snapshot', ts: 1, rows: [row('OLDUSDT', 1), row('WIFUSDT', 1)], liquidations: [] });
+    let redrawn = 0;
+    market.snapshot.on(() => redrawn++);
+
+    market.apply({ type: 'gone', symbols: ['OLDUSDT'] });
+    market.apply({ type: 'delta', ts: 2, rows: [row('NEWUSDT', 3)] });
+
+    expect([...market.rows.keys()]).toEqual(['WIFUSDT', 'NEWUSDT']);
+    expect(redrawn).toBe(1);
+  });
 });

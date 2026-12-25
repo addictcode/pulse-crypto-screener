@@ -1,5 +1,5 @@
 import { signalHistory, signalStats } from './api';
-import { base, hms, pct, px, tone } from './format';
+import { base, escapeHtml, hms, pct, px, tone } from './format';
 import { lang, t } from './i18n';
 import { ICONS } from './icons';
 import { signalTitle } from './signal-text';
@@ -149,7 +149,7 @@ function historyRow(s: Signal, selected: boolean) {
       ? `<td class="mute" title="${t('Measured in {n} min', { n: left })}">${t('{n}m', { n: left })}</td>`
       : `<td class="mute" title="${t('Not measured: Pulse was not running then')}">\u2013</td>`;
   };
-  return `<tr data-sym="${s.symbol}"${selected ? ' class="is-selected"' : ''}><td class="sym when">${day(s.time)}${hms(s.time).slice(0, 5)}</td><td class="sym">${base(s.symbol)}</td><td class="sym title">${escape(signalTitle(s))}</td><td class="c-sm dim">${px(s.price)}</td>${outcome(s.ret5m, 5)}${outcome(s.ret15m, 15)}${outcome(s.ret1h, 60)}</tr>`;
+  return `<tr data-sym="${escapeHtml(s.symbol)}"${selected ? ' class="is-selected"' : ''}><td class="sym when">${day(s.time)}${hms(s.time).slice(0, 5)}</td><td class="sym">${escapeHtml(base(s.symbol))}</td><td class="sym title">${escapeHtml(signalTitle(s))}</td><td class="c-sm dim">${px(s.price)}</td>${outcome(s.ret5m, 5)}${outcome(s.ret15m, 15)}${outcome(s.ret1h, 60)}</tr>`;
 }
 
 /** "Oct 7 " for anything not from today (UTC), nothing otherwise. */
@@ -157,8 +157,4 @@ function day(time: number) {
   const date = new Date(time);
   if (date.toISOString().slice(0, 10) === new Date().toISOString().slice(0, 10)) return '';
   return `${date.toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })} `;
-}
-
-function escape(text: string) {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }

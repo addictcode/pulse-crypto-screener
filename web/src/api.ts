@@ -1,4 +1,4 @@
-import { connect, type Market } from './market';
+import type { Market } from './market';
 import type { Answer, CandleDto, CoinAnswer, Explanation, PremiumOffer, SiteLinks, Liquidation, Liveness, OutcomeStats, Positioning, SetupBoard, Signal, SignalAudit, SymbolMetrics, TapeItem, TelegramLinks, VenueGap, Wall } from './types';
 
 /**
@@ -89,18 +89,10 @@ export async function signalAudit(days: number): Promise<SignalAudit | null> {
   return STANDALONE ? null : getJson(`/api/signals/audit?days=${days}`);
 }
 
-/**
- * Starts the market feed: the backend's stream, or in the demo the browser's own connection to
- * Binance. Resolves once the feed is running; rejects when the demo cannot reach the exchange.
- */
-export async function startFeed(market: Market, keepInBackground?: () => boolean): Promise<void> {
-  if (STANDALONE) {
-    const { BrowserFeed } = await import('./lite/feed');
-    await new BrowserFeed(market).start();
-    return;
-  }
-  const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
-  connect(market, `${scheme}://${location.host}/ws/market`, keepInBackground);
+/** The demo's own feed: the browser reads Binance itself. Rejects when it cannot reach the exchange. */
+export async function startDemoFeed(market: Market): Promise<void> {
+  const { BrowserFeed } = await import('./lite/feed');
+  await new BrowserFeed(market).start();
 }
 
 /** What GET /api/summary answers: the landing's share of the stream (dev.pulse.api.SummaryController). */
@@ -153,6 +145,9 @@ export function pollSummary(market: Market): { ready: Promise<void>; stop(): voi
       const summary = await getJson<Summary>('/api/summary');
       // an answer that arrives after the stream took over must not roll its fresher data back
       if (stopped) return;
+      // the same answer again: a cache kept it while the server is down. Taken as news, it would
+      // make old numbers look live; left alone, the page says by itself that they are not
+      if (summary.ts <= market.lastTick) return;
       applySummary(market, summary);
       market.setConnection('live');
     } catch {
@@ -198,7 +193,7 @@ export function watchFeedAge(market: Market) {
 
 /** The landing's feed: the summary on the server, the demo's own feed without one. */
 export async function startSummary(market: Market): Promise<void> {
-  if (STANDALONE) return startFeed(market);
+  if (STANDALONE) return startDemoFeed(market);
   await pollSummary(market).ready;
 }
 
