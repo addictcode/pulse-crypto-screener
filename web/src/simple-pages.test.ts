@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { ARTICLES, learnPages } from '../learn';
+import { researchPages } from '../research';
 import { articles, headTags, LOCALIZED, rooted, served, shellOf } from '../seo';
 
 const root = join(import.meta.dirname, '..');
@@ -26,6 +27,7 @@ describe('pages the server fills in', () => {
     expect(shellOf('/coin/BTC/')).toEqual({ file: 'coin/index.html', ru: false });
     expect(shellOf('/ru/top/funding')).toEqual({ file: 'top/index.html', ru: true });
     expect(shellOf('/ru/learn/pumps/')).toEqual({ file: 'learn/index.html', ru: true, article: 'learn/pumps/index.html' });
+    expect(shellOf('/research/signals/')).toEqual({ file: 'learn/index.html', ru: false, article: 'research/signals/index.html' });
     expect(shellOf('/coin/')).toBeNull();
     expect(shellOf('/app/')).toBeNull();
   });
@@ -50,7 +52,7 @@ describe('the articles', () => {
 
   it('and every public page are in the sitemap', () => {
     const sitemap = readFileSync(join(root, 'public/sitemap.xml'), 'utf8');
-    const files = [...LOCALIZED.filter((f) => !/^(coin|top|premium)\//.test(f)), ...learnPages(false).map((p) => p.file)];
+    const files = [...LOCALIZED.filter((f) => !/^(coin|top|premium)\//.test(f)), ...learnPages(false).map((p) => p.file), ...researchPages(false).map((p) => p.file)];
     for (const file of files) for (const lang of ['', 'ru/']) expect(sitemap).toContain(`<loc>https://{{.Host}}/${lang}${file.replace('index.html', '')}</loc>`);
   });
 });

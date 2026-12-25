@@ -114,4 +114,34 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://{{.Host}}/privacy/"/>
     <xhtml:link rel="alternate" hreflang="ru" href="https://{{.Host}}/ru/privacy/"/>
   </url>
+  <url>
+    <loc>https://{{.Host}}/research/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://{{.Host}}/research/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://{{.Host}}/ru/research/"/>
+  </url>
+  <url>
+    <loc>https://{{.Host}}/ru/research/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://{{.Host}}/research/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://{{.Host}}/ru/research/"/>
+  </url>
+  <url>
+    <loc>https://{{.Host}}/research/signals/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://{{.Host}}/research/signals/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://{{.Host}}/ru/research/signals/"/>
+  </url>
+  <url>
+    <loc>https://{{.Host}}/ru/research/signals/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://{{.Host}}/research/signals/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://{{.Host}}/ru/research/signals/"/>
+  </url>
+  <url>
+    <loc>https://{{.Host}}/research/liveness/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://{{.Host}}/research/liveness/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://{{.Host}}/ru/research/liveness/"/>
+  </url>
+  <url>
+    <loc>https://{{.Host}}/ru/research/liveness/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://{{.Host}}/research/liveness/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://{{.Host}}/ru/research/liveness/"/>
+  </url>
 </urlset>

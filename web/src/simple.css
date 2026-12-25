@@ -102,17 +102,6 @@
 .si-totals dd { font-size: 24px; font-weight: 600; }
 
 /* articles */
-.le-article + p { margin-top: 28px; }
-.le-article p, .le-article ul { margin: 12px 0; max-width: 66ch; }
-.le-article > p { font-size: 17px; line-height: 1.6; }
-.le-article .si-lede { font-size: 18px; }
-.le-article ul { padding-left: 20px; }
-.le-article li { margin: 6px 0; }
-.le-index { list-style: none; margin-top: 20px; }
-.le-index a { display: block; padding: 18px 0; border-top: 1px solid var(--rule); color: inherit; text-decoration: none; }
-.le-index b { display: block; color: #fff; font-size: 18px; font-weight: 600; }
-.le-index a:hover b { text-decoration: underline; text-underline-offset: 3px; }
-.le-index span { color: var(--ink-2); }
 
 /* premium */
 .pr-list { margin: 20px 0; padding-left: 20px; }

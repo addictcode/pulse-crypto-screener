@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 test.describe.configure({ mode: 'parallel' });
 // desktop only (playwright.config.ts): none of this depends on the screen
 
-for (const path of ['/', '/ru/', '/record/', '/play/', '/feed/', '/ru/feed/', '/ask/', '/ru/ask/', '/learn/pumps/', '/top/gainers/', '/sitemap.xml', '/robots.txt']) {
+for (const path of ['/', '/ru/', '/record/', '/play/', '/feed/', '/ru/feed/', '/ask/', '/ru/ask/', '/learn/pumps/', '/research/signals/', '/ru/research/liveness/', '/top/gainers/', '/sitemap.xml', '/robots.txt']) {
   test(`Caddy filled in the host in ${path}`, async ({ request }) => {
     const response = await request.get(path);
     expect(response.status()).toBe(200);
@@ -30,7 +30,7 @@ test('a coin is readable without scripts, and names its own address', async ({ r
 });
 
 test('what does not exist is a real 404', async ({ request }) => {
-  for (const path of ['/coin/NOPE/', '/ru/coin/NOPE/', '/top/nope/', '/learn/nope/', '/coin/%22%7D%7D/']) {
+  for (const path of ['/coin/NOPE/', '/ru/coin/NOPE/', '/top/nope/', '/learn/nope/', '/research/nope/', '/coin/%22%7D%7D/']) {
     const response = await request.get(path);
     expect(response.status(), path).toBe(404);
     expect(await response.text()).toContain('/feed/');

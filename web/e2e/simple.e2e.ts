@@ -156,6 +156,9 @@ test.describe('in the production build', () => {
   test.use({ baseURL: `http://localhost:${BUILD_PORT}` });
 
   test('an article is whole without a script, and its links hold at any depth', async ({ request }) => {
+    const study = await (await request.get('/ru/research/signals/')).text();
+    expect(study).toContain('rel="canonical" href="https://{{.Host}}/ru/research/signals/"');
+    expect(study).toContain('60\u00a0329');
     const html = await (await request.get('/ru/learn/liquidations/')).text();
     expect(html).toContain('<h1>Что такое ликвидация в крипте</h1>');
     expect(html).toContain('rel="canonical" href="https://{{.Host}}/ru/learn/liquidations/"');

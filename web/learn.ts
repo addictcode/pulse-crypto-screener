@@ -158,7 +158,8 @@ const INDEX = {
   ru: { title: 'Криптофьючерсы простыми словами', description: 'Короткие разборы: ликвидации, фандинг, открытый интерес и пампы. Что значат слова и о чём цифры молчат.', lede: 'Четыре коротких разбора. Что значат слова и о чём цифры молчат.', live: 'Посмотреть вживую', others: 'Другие разборы' },
 };
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/** Text for HTML; a space inside a number never breaks the line (60 329). */
+export const esc = (s: string) => s.replace(/(\d) (?=\d{3}(?!\d))/g, '$1\u00a0').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export interface LearnPage {
   file: string;
@@ -190,7 +191,7 @@ export function learnPages(ru: boolean): LearnPage[] {
       title: `${title} | Pulse`,
       description,
       body: `<article class="le-article"><h1>${esc(title)}</h1>\n${paragraphs.join('\n')}\n</article>\n`
-        + `<p><a class="si-btn" href="${ru ? '/ru' : ''}/top/${article.live}/">${esc(w.live)}</a></p>\n`
+        + `<p><a class="si-btn" id="le-act" href="${ru ? '/ru' : ''}/top/${article.live}/">${esc(w.live)}</a></p>\n`
         + `<nav><h2>${esc(w.others)}</h2><ul class="le-index">${ARTICLES.filter((a) => a !== article).map((a) => link(a, ru)).join('\n')}</ul></nav>`,
     });
   }
