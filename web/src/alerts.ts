@@ -60,6 +60,7 @@ export class Alerts {
     this.market = market;
     this.onSelect = onSelect;
     market.delta.on((changes) => this.check(changes.map(([, next]) => next)));
+    market.watch(() => this.list.map((a) => a.symbol));
     market.snapshot.on(() => this.check([...market.rows.values()]));
 
     this.button.addEventListener('click', () => this.toggle(this.menu.hidden !== false));
