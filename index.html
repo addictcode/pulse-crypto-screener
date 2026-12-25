@@ -45,6 +45,9 @@
   // it does not answer, the demo in ./demo/ takes over: the same terminal, reading Binance
   // straight from the browser.
   const REPO = 'addictcode/pulse-crypto-screener';
+  // A domain of your own once Pulse has one, exactly as in the address bar: 'pulse.example.com'.
+  // Empty: none. deploy/home.sh reads this line too and publishes only what this page follows.
+  const OWN_DOMAIN = '';
   const ru = (navigator.language || '').toLowerCase().startsWith('ru');
   const say = (en, russian) => (ru ? russian : en);
   const $ = (id) => document.getElementById(id);
@@ -87,8 +90,9 @@
     if (!response.ok) throw new Error(String(response.status));
     const address = (await response.text()).trim();
     // the tunnel on the author's computer, or the server once Pulse has moved (a DuckDNS name);
-    // anything else in the file is not followed. A domain of your own goes into this list too.
-    if (!/^https:\/\/[a-z0-9-]+\.(trycloudflare\.com|duckdns\.org)$/.test(address)) throw new Error('unexpected address');
+    // anything else in the file is not followed, except the one domain named above
+    const own = OWN_DOMAIN !== '' && address === `https://${OWN_DOMAIN}`;
+    if (!own && !/^https:\/\/[a-z0-9-]+\.(trycloudflare\.com|duckdns\.org)$/.test(address)) throw new Error('unexpected address');
     return address;
   }
 
