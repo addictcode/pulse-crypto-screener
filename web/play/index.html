@@ -36,7 +36,9 @@
   <section class="pl-intro" id="pl-intro">
     <h1 class="pl-title" data-i18n>Guess what's next</h1>
     <p class="lede" data-i18n>A real chart of Binance futures stops right after a sharp move. Will the price be higher or lower an hour later? Ten rounds, and a coin plays alongside you.</p>
-    <div class="actions"><button type="button" class="cta" id="pl-start" data-i18n>Play ten rounds</button></div>
+    <div class="actions"><button type="button" class="cta" id="pl-daily" data-i18n>Round of the day</button><button type="button" class="ghost" id="pl-start" data-i18n>Play ten rounds</button></div>
+    <!-- its line is kept from the start: the words come after a request -->
+    <p class="pl-today mute" id="pl-today" role="status" data-i18n>One chart a day, the same for everyone.</p>
     <p class="pl-history mute" id="pl-history" hidden></p>
   </section>
 
@@ -73,10 +75,10 @@
     <p class="pl-note" data-i18n>Pulse does not guess either. On 60,000 real signals the price went their way within the hour 44 to 48% of the time. What it can show is where the market woke up, as it happens.</p>
     <img class="pl-card" id="pl-card" alt="" width="1080" height="1350">
     <div class="actions">
-      <button type="button" class="cta" id="pl-share" data-i18n>Share the result</button>
+      <!-- one thing to do next; while there is no bot it leads to the live feed -->
+      <a class="cta" id="pl-act" href="../feed/" data-i18n>See what is moving now</a>
+      <button type="button" class="ghost" id="pl-share" data-i18n>Share the result</button>
       <button type="button" class="ghost" id="pl-again" data-i18n>Play again</button>
-      <a class="ghost" href="../app/" data-i18n>Open terminal</a>
-      <span class="tg-slot" id="pl-tg" hidden></span>
     </div>
     <p class="pl-links"><a href="../record/" data-i18n>How Pulse's own signals did</a></p>
   </section>

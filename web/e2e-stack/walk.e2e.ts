@@ -79,6 +79,8 @@ function visits(pair: string): Visit[] {
         { path: `${to}/top/volume/`, ...at, live: listLive },
         { path: `${to}/learn/`, ...at },
         { path: `${to}/learn/liquidations/`, ...at },
+        { path: `${to}/research/`, ...at },
+        { path: `${to}/research/signals/`, ...at },
         { path: `${to}/premium/`, ...at },
         { path: `${to}/privacy/`, ...at },
       ];

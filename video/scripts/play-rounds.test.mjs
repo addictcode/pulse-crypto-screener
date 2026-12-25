@@ -61,3 +61,22 @@ test('only crypto: perpetuals on shares stay out of the game', () => {
 test('the rounds the site serves keep the rules of the videos (scripts/clean.mjs)', () => {
   for (const r of committed.flat()) assert.equal(problem(fromRound(r), spot), null, r.id);
 });
+
+test('the rounds of the day: sixty days and more, a clear answer, crypto, nothing from the packs, no coin twice in a week', () => {
+  const dir = new URL('daily/', served);
+  const { start, days } = JSON.parse(readFileSync(new URL('index.json', dir)));
+  assert.match(start, /^\d{4}-\d\d-\d\d$/);
+  assert.ok(days >= 60, `${days} days`);
+  const rounds = Array.from({ length: days }, (_, i) => JSON.parse(readFileSync(new URL(`${String(i + 1).padStart(3, '0')}.json`, dir))));
+  const ids = [...rounds, ...committed.flat()].map((r) => r.id);
+  assert.equal(new Set(ids).size, ids.length, 'an event twice');
+  rounds.forEach((r, i) => {
+    assert.equal(problem(fromRound(r), spot), null, r.id);
+    assert.ok(Math.abs(r.hour) >= 1, r.id);
+    assert.equal(r.candles.length, BEFORE + AFTER);
+    assert.ok(Math.abs((r.candles.at(-1)[3] / r.price - 1) * 100 - r.hour) < 0.05, r.id);
+    assert.ok(!rounds.slice(Math.max(0, i - 6), i).some((other) => other.coin === r.coin), `${r.coin} twice in a week`);
+  });
+  const up = rounds.filter((r) => r.hour > 0).length / days;
+  assert.ok(up > 0.45 && up < 0.55, `up in ${up}`);
+});

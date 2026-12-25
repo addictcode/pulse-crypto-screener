@@ -37,6 +37,36 @@ test('ten rounds against a coin, an honest result and a card to share', async ({
   await expect(page.locator('#pl-history')).toContainText('Played so far: 1 games, you guessed 5 of 10');
 });
 
+test('the round of the day: one try, the streak, and when the next one comes', async ({ page }) => {
+  await fakeBackend(page);
+  await page.clock.setFixedTime('2026-12-27T18:00:00Z');
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('pulse.playDaily')) localStorage.setItem('pulse.playDaily', JSON.stringify({ day: 20813, right: true, streak: 2, played: 4, guessed: 3 }));
+  });
+  const round = JSON.parse(readFileSync('public/play/daily/002.json', 'utf8')) as { coin: string; hour: number };
+  await page.goto('/play/');
+  await expect(page.locator('#pl-today')).toContainText('Days in a row: 2.');
+  await page.getByRole('button', { name: 'Round of the day' }).click();
+  await expect(page.locator('#pl-round')).not.toContainText(round.coin);
+  await page.getByRole('button', { name: 'Higher' }).click();
+  await expect(page.locator('#pl-reveal')).toContainText(`It was ${round.coin}`);
+  await expect(page.locator('#pl-score')).toHaveText('Days in a row: 3');
+  await page.locator('#pl-next').click();
+  const right = round.hour > 0;
+  await expect(page.locator('#pl-total')).toHaveText(right ? 'Today you guessed right.' : 'Today you did not guess.');
+  await expect(page.locator('#pl-word')).toContainText(`Rounds of the day: 5, guessed: ${right ? 4 : 3}.`);
+  await expect(page.locator('#pl-word')).toContainText('The next round of the day in 6 h.');
+  await expect(page.locator('#pl-card')).toHaveAttribute('src', /^blob:/);
+  // one thing to do next; without a bot it is the live feed
+  await expect(page.locator('#pl-done .cta')).toHaveCount(1);
+  await expect(page.locator('#pl-act')).toHaveAttribute('href', '../feed/');
+
+  // a reload gives no second try
+  await page.reload();
+  await expect(page.locator('#pl-daily')).toBeHidden();
+  await expect(page.locator('#pl-today')).toContainText('Days in a row: 3.');
+});
+
 test('a reload in the middle of a series continues it', async ({ page }) => {
   await fakeBackend(page);
   await page.goto('/play/');

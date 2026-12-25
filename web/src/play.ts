@@ -6,14 +6,15 @@ import './theme.css';
 import './landing.css';
 import './play.css';
 
+import { duration } from './ago';
 import { lang, localize, mountLangSwitch, t } from './i18n';
 import { percentText } from './plain-number';
 import { drawFrame } from './play-chart';
 import {
-  ROUNDS, answerOf, coinToss, finish, nextPack, priceRange, score, storeSeries, storedPlayed, storedSeries, storedTotals, verdict,
-  type Pick, type Round, type Series,
+  ROUNDS, answerOf, coinToss, dailyNumber, dayOf, finish, nextPack, playedDaily, priceRange, score, storeDaily, storeSeries, storedDaily, storedPlayed, storedSeries, storedTotals, streakOn, untilNextDay, verdict,
+  type DailyStock, type Pick, type Round, type Series,
 } from './play-game';
-import { mountTelegram } from './telegram';
+import { loadTelegramTargets, telegramAnchor } from './telegram';
 import { hit } from './visit';
 
 localize();
@@ -28,6 +29,8 @@ const PLAY_MS = 2_400;
 
 let rounds: Round[] = [];
 let series: Series | null = storedSeries();
+/** the round of the day while it is on screen, and the day it belongs to */
+let daily: { round: Round; day: number } | null = null;
 /** the frame on screen, redrawn when the window changes size */
 let frame: (() => void) | null = null;
 
@@ -74,11 +77,16 @@ function scoreLine() {
 
 /** The question: the chart up to the signal candle, on a scale that knows only those candles. */
 function ask() {
-  if (!series) return;
-  const i = series.picks.length;
-  const r = rounds[i];
-  $('pl-step').textContent = t('Round {n} of {total}', { n: i + 1, total: ROUNDS });
-  scoreLine();
+  const i = series?.picks.length ?? 0;
+  const r = daily?.round ?? rounds[i];
+  if (!r) return;
+  if (daily) {
+    $('pl-step').textContent = t('Round of the day');
+    $('pl-score').textContent = streakLine();
+  } else {
+    $('pl-step').textContent = t('Round {n} of {total}', { n: i + 1, total: ROUNDS });
+    scoreLine();
+  }
   $('pl-ask').hidden = false;
   $('pl-after').hidden = true;
   const slots = r.candles.length;
@@ -88,16 +96,22 @@ function ask() {
 
 /** The answer: the real next hour plays, the scale opens up to it, then the coin is named. */
 function answer(pick: Pick) {
-  if (!series) return;
-  const i = series.picks.length;
-  const r = rounds[i];
-  series.picks.push(pick);
-  series.coins.push(coinToss(Math.random));
-  storeSeries(series);
-  scoreLine();
-
+  const i = series?.picks.length ?? 0;
+  const r = daily?.round ?? rounds[i];
+  if (!r) return;
   const right = pick === answerOf(r);
-  const coin = series.coins[i];
+  const coin = coinToss(Math.random);
+  if (daily) {
+    // kept at once: a reload must not give a second try
+    storeDaily(playedDaily(storedDaily(), daily.day, right));
+    $('pl-score').textContent = streakLine();
+  } else if (series) {
+    series.picks.push(pick);
+    series.coins.push(coin);
+    storeSeries(series);
+    scoreLine();
+  }
+
   $('pl-ask').hidden = true;
   $('pl-after').hidden = false;
   $('pl-verdict').textContent = `${right ? t('Right.') : t('Not this time.')} ${t('An hour later: {move}', { move: percentText(r.hour) })}`;
@@ -110,7 +124,7 @@ function answer(pick: Pick) {
     move: percentText(Math.abs((r.candles[r.at][3] / r.candles[r.at - 4][0] - 1) * 100), 1).replace(/^[+−-]/, ''),
     side: coin === 'up' ? t('higher') : t('lower'),
   });
-  $('pl-next').textContent = i + 1 === ROUNDS ? t('See the result') : t('Next round');
+  $('pl-next').textContent = daily || i + 1 === ROUNDS ? t('See the result') : t('Next round');
 
   const start = performance.now();
   const from = priceRange(r.candles, r.at + 1);
@@ -128,7 +142,46 @@ function answer(pick: Pick) {
   requestAnimationFrame(step);
 }
 
+/** "3 days in a row", and nothing before there is a row. */
+function streakLine(): string {
+  const days = streakOn(storedDaily(), dayOf(Date.now()));
+  return days > 1 ? t('Days in a row: {n}', { n: days }) : '';
+}
+
+/** What the intro says about today: the round waits, or how it went and when the next one comes. */
+function today() {
+  const now = Date.now();
+  const state = storedDaily();
+  const done = state?.day === dayOf(now);
+  $<HTMLButtonElement>('pl-daily').hidden = done;
+  $('pl-start').className = done ? 'cta' : 'ghost';
+  if (!done && !streakLine()) return;
+  $('pl-today').textContent = [
+    done ? (state!.right ? t('Today you guessed right.') : t('Today you did not guess.')) : t('One chart a day, the same for everyone.'),
+    streakLine() && `${streakLine()}.`,
+    done ? t('The next round of the day in {time}.', { time: duration(untilNextDay(now)) }) : '',
+  ].filter(Boolean).join(' ');
+}
+
+async function startDaily() {
+  const day = dayOf(Date.now());
+  // midnight passed, or another tab has played it: the intro says so
+  if (storedDaily()?.day === day) return today();
+  try {
+    const stock = (await (await fetch(`${ROUNDS_DIR}daily/index.json`)).json()) as DailyStock;
+    const response = await fetch(`${ROUNDS_DIR}daily/${String(dailyNumber(stock, day)).padStart(3, '0')}.json`);
+    if (!response.ok) throw new Error(`daily: ${response.status}`);
+    daily = { round: (await response.json()) as Round, day };
+  } catch {
+    $('pl-today').textContent = t('The round of the day did not load. Try again in a minute.');
+    return;
+  }
+  show('round');
+  ask();
+}
+
 async function start() {
+  daily = null;
   const played = storedPlayed();
   const pack = nextPack(await packCount(), played);
   series = { pack, picks: [], coins: [] };
@@ -138,17 +191,39 @@ async function start() {
   ask();
 }
 
+/** The end of a game or of the day's round: the result, the card, and one thing to do next. */
+function ended(title: string, word: string, big: string, small: string) {
+  hit('play-done');
+  $('pl-total').textContent = title;
+  $('pl-word').textContent = word;
+  show('done');
+  void card(big, small);
+  void loadTelegramTargets().then((targets) => {
+    const bot = targets.find((target) => target.kind === 'bot');
+    if (bot) $('pl-act').replaceWith(Object.assign(telegramAnchor(bot, 'cta', t('Follow the market in the bot')), { id: 'pl-act' }));
+  });
+}
+
+function dailyDone() {
+  const state = storedDaily();
+  daily = null;
+  if (!state) return;
+  $('pl-again').textContent = t('Play ten rounds');
+  ended(
+    state.right ? t('Today you guessed right.') : t('Today you did not guess.'),
+    `${t('Rounds of the day: {played}, guessed: {guessed}.', { played: state.played, guessed: state.guessed })} ${t('The next round of the day in {time}.', { time: duration(untilNextDay(Date.now())) })}`,
+    state.right ? t('Guessed') : t('Missed'),
+    streakLine() || t('Round of the day'),
+  );
+}
+
 function done() {
   if (!series) return;
   const { you, coin } = score(rounds, series);
   finish(series.pack, you, coin);
   series = null;
-  hit('play-done');
-  $('pl-total').textContent = t('You guessed {you} of {total}. The coin: {coin}.', { you, total: ROUNDS, coin });
-  $('pl-word').textContent = t(verdict(you, coin));
-  show('done');
-  void card(you, coin);
-  void mountTelegram($('pl-tg'), 'ghost tg-fit');
+  $('pl-again').textContent = t('Play again');
+  ended(t('You guessed {you} of {total}. The coin: {coin}.', { you, total: ROUNDS, coin }), t(verdict(you, coin)), `${you}/${ROUNDS}`, t('the coin: {coin}/{total}', { coin, total: ROUNDS }));
 }
 
 /** The address a shared result leads to, tagged so the funnel knows where its visitors came from. */
@@ -157,7 +232,7 @@ const shareUrl = () => `${location.origin}${location.pathname}?utm_source=game`;
 let cardBlob: Blob | null = null;
 
 /** The result as a picture: for a story or a chat, the same dark look as the site. */
-async function card(you: number, coin: number) {
+async function card(big: string, small: string) {
   await document.fonts.ready;
   const c = document.createElement('canvas');
   c.width = 1080;
@@ -171,11 +246,13 @@ async function card(you: number, coin: number) {
   ctx.fillText('Pulse', 540, 150);
   ctx.font = '800 64px "Unbounded Variable", sans-serif';
   ctx.fillText(t("Guess what's next").toUpperCase(), 540, 330, 960);
-  ctx.font = '800 300px "Unbounded Variable", sans-serif';
-  ctx.fillText(`${you}/${ROUNDS}`, 540, 720);
+  // a score fills the card; a word is too wide for that
+  const score = big.includes('/');
+  ctx.font = `800 ${score ? 300 : 130}px "Unbounded Variable", sans-serif`;
+  ctx.fillText(big, 540, score ? 720 : 660, 960);
   ctx.fillStyle = '#a0a3aa';
   ctx.font = '500 52px "Onest Variable", sans-serif';
-  ctx.fillText(t('the coin: {coin}/{total}', { coin, total: ROUNDS }), 540, 830);
+  ctx.fillText(small, 540, 830, 960);
   ctx.font = '500 38px "Onest Variable", sans-serif';
   ctx.fillText(t('Real Binance charts. Can you beat a coin?'), 540, 1050, 960);
   ctx.fillStyle = '#777a82';
@@ -213,7 +290,8 @@ async function share() {
 }
 
 document.querySelectorAll<HTMLButtonElement>('[data-pick]').forEach((b) => b.addEventListener('click', () => answer(b.dataset.pick as Pick)));
-$('pl-next').addEventListener('click', () => (series && series.picks.length < ROUNDS ? ask() : done()));
+$('pl-next').addEventListener('click', () => (daily ? dailyDone() : series && series.picks.length < ROUNDS ? ask() : done()));
+$('pl-daily').addEventListener('click', () => void startDaily());
 $('pl-start').addEventListener('click', () => void start());
 $('pl-again').addEventListener('click', () => void start());
 $('pl-share').addEventListener('click', () => void share());
@@ -222,6 +300,7 @@ new ResizeObserver(() => frame?.()).observe(canvas);
 // a series left halfway continues where it stopped
 async function resume() {
   history();
+  today();
   if (!series) return;
   try {
     rounds = await loadPack(series.pack);

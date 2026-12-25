@@ -2,6 +2,7 @@
 .pl { position: relative; z-index: 2; max-width: 760px; margin: 0 auto; padding: 24px var(--gutter) 64px; }
 .pl-title { font: 800 clamp(34px, 7vw, 64px) / 1.05 var(--f-display); text-transform: uppercase; letter-spacing: -.01em; margin-bottom: 18px; }
 .pl-intro .lede { max-width: 56ch; }
+.pl-today { min-height: 3em; margin-top: 16px; color: var(--ink-2); font-size: 15px; line-height: 1.5; }
 .pl-history { margin-top: 18px; color: var(--ink-3); font-size: 14px; }
 
 .pl-bar { display: flex; justify-content: space-between; align-items: baseline; height: 28px; color: var(--ink-2); font-size: 14px; font-variant-numeric: tabular-nums; }

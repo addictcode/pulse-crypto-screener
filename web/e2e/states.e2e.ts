@@ -39,8 +39,8 @@ test('a coin page says that the server is silent instead of loading for ever', a
 test('the record without signals says so in words', async ({ page }) => {
   await fakeBackend(page);
   await page.goto('/record/');
-  await expect(page.locator('.rec-table .mini')).toHaveClass(/none/);
-  await expect(page.locator('.rec-table .mini thead')).toBeHidden();
+  await expect(page.locator('.rec-table .mini').first()).toHaveClass(/none/);
+  await expect(page.locator('.rec-table .mini thead').first()).toBeHidden();
 });
 
 test.describe('on a phone', () => {

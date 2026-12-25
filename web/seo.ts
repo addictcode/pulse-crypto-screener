@@ -8,6 +8,7 @@
 import type { Plugin, ViteDevServer } from 'vite';
 
 import { learnHead, learnPages } from './learn';
+import { researchPages, studyLinks } from './research';
 
 /** Pages with a Russian twin, by their path in the build. */
 export const LOCALIZED = ['index.html', 'record/index.html', 'play/index.html', 'feed/index.html', 'ask/index.html', 'premium/index.html', 'privacy/index.html', 'coin/index.html', 'top/index.html', 'learn/index.html'];
@@ -146,23 +147,23 @@ export function served(html: string, file: string, ru: boolean): string {
 /** The page as the dev server and `vite preview` give it: no server part, the script asks for it. */
 const unserved = (html: string) => html.replace(/\{\{[^}]*\}\}/g, '');
 
-/** Every page of /learn/ in one language, from the finished shell of that language. */
+/** Every page of /learn/ and /research/ in one language, from the finished shell of that language. */
 export function articles(shell: string, ru: boolean, standalone: boolean): Array<{ file: string; html: string }> {
-  return learnPages(ru).map((page) => ({
+  return [...learnPages(ru), ...researchPages(ru)].map((page) => ({
     file: page.file,
     html: rooted(shell, 'learn/index.html', ru)
       .replace(headTags('learn/index.html', ru, standalone), headTags(page.file, ru, standalone))
       .replace(HEAD, () => learnHead(page))
-      .replace(slot('body'), () => page.body),
+      .replace(slot('body'), () => (page.file === 'learn/index.html' ? `${page.body}\n${studyLinks(ru)}` : page.body)),
   }));
 }
 
 /** Which file answers an address of a served page or an article, and for which language. */
 export function shellOf(path: string): { file: string; ru: boolean; article?: string } | null {
-  const m = /^(\/ru)?\/(coin|top|learn)\/(?:([^/]+)\/?)?$/.exec(path);
+  const m = /^(\/ru)?\/(coin|top|learn|research)\/(?:([^/]+)\/?)?$/.exec(path);
   if (!m || m[3]?.includes('.')) return null;
   const ru = Boolean(m[1]);
-  if (m[2] === 'learn') return { file: 'learn/index.html', ru, article: m[3] ? `learn/${m[3]}/index.html` : 'learn/index.html' };
+  if (m[2] === 'learn' || m[2] === 'research') return { file: 'learn/index.html', ru, article: m[3] ? `${m[2]}/${m[3]}/index.html` : `${m[2]}/index.html` };
   return m[3] ? { file: `${m[2]}/index.html`, ru } : null;
 }
 

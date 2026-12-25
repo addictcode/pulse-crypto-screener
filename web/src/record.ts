@@ -10,7 +10,7 @@ import { duration } from './ago';
 import { STANDALONE, downtime, signalAudit, signalStats } from './api';
 import { localize, mountLangSwitch, t } from './i18n';
 import { percentText } from './plain-number';
-import { followed, overall, type Followed } from './record-math';
+import { ARCHIVE, FEW, followed, overall, type Followed } from './record-math';
 import { load, save } from './storage';
 import type { OutcomeStats } from './types';
 import { mountTelegram } from './telegram';
@@ -61,6 +61,8 @@ async function show() {
     b.setAttribute('aria-pressed', String(Number((b as HTMLElement).dataset.days) === days)),
   );
   if (STANDALONE) {
+    // the demo has no pages of the studies: there the links lead to the reports
+    document.querySelectorAll<HTMLAnchorElement>('[data-report]').forEach((a) => (a.href = a.dataset.report!));
     $('rec-meta').textContent = t('The record is kept by the Pulse server; this demo runs without one.');
     return;
   }
@@ -90,10 +92,22 @@ async function show() {
     $('rec-move').textContent = percentText(hour.move);
     $('rec-move').className = hour.move > 0 ? 'up' : hour.move < 0 ? 'down' : '';
   }
+  compare(stats);
   $('rec-rows').closest('table')!.classList.toggle('none', !stats.length);
   $('rec-rows').innerHTML = stats.length
     ? stats.map(row).join('')
     : `<tr><td colspan="5" class="mute">${t('No measured signals in this period yet.')}</td></tr>`;
+}
+
+/** The live share of each kind beside the one from the archive, each with its count. */
+function compare(stats: OutcomeStats[]) {
+  const cell = (share: number, n: number) =>
+    `<td class="${n < FEW ? 'few' : ''}">${Math.round(share * 100)}%<span class="rec-share">${t('of {n}', { n: n.toLocaleString(document.documentElement.lang) })}${n < FEW ? `, ${t('few signals yet')}` : ''}</span></td>`;
+  $('rec-cmp-rows').innerHTML = ARCHIVE.map((a) => {
+    const live = overall(stats.filter((s) => s.type === a.type), HOUR);
+    return `<tr><td>${t(a.label)}</td>${live ? cell(live.share, live.n) : `<td class="mute">${t('nothing yet')}</td>`}${cell(a.share, a.n)}</tr>`;
+  }).join('');
+  $('rec-cmp').hidden = false;
 }
 
 /** UTC, without the year: "11-02 13:45". */

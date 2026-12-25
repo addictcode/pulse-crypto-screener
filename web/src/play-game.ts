@@ -93,6 +93,53 @@ export function finish(pack: number, you: number, coin: number): Totals {
   return next;
 }
 
+// The round of the day: one for everybody, a new one at midnight UTC. video/scripts/play-rounds.mjs
+// keeps the stock (public/play/daily/), a test holds it to sixty days, and past its end it starts over.
+
+const DAY_MS = 86_400_000;
+/** Days since 1970 in UTC, so the round changes for everyone at the same moment. */
+export const dayOf = (now: number) => Math.floor(now / DAY_MS);
+export const untilNextDay = (now: number) => (dayOf(now) + 1) * DAY_MS - now;
+
+export interface DailyStock {
+  /** YYYY-MM-DD of the first round */
+  start: string;
+  days: number;
+}
+
+/** Which file of the stock is the round of this day, counted from one. */
+export function dailyNumber(stock: DailyStock, day: number): number {
+  const passed = day - dayOf(Date.parse(stock.start));
+  return (((passed % stock.days) + stock.days) % stock.days) + 1;
+}
+
+/** What this browser remembers of the rounds of the day. A streak counts days played, not guessed. */
+export interface Daily {
+  day: number;
+  right: boolean;
+  streak: number;
+  played: number;
+  guessed: number;
+}
+
+export function playedDaily(before: Daily | null, day: number, right: boolean): Daily {
+  if (before?.day === day) return before;
+  return {
+    day,
+    right,
+    streak: before?.day === day - 1 ? before.streak + 1 : 1,
+    played: (before?.played ?? 0) + 1,
+    guessed: (before?.guessed ?? 0) + (right ? 1 : 0),
+  };
+}
+
+/** Yesterday's streak is still alive today; one missed day ends it. */
+export const streakOn = (daily: Daily | null, day: number) => (daily && daily.day >= day - 1 ? daily.streak : 0);
+
+const KEY_DAILY = 'playDaily';
+export const storedDaily = () => load<Daily | null>(KEY_DAILY, null);
+export const storeDaily = (daily: Daily) => save(KEY_DAILY, daily);
+
 /**
  * The price range the chart may use. Until the answer it knows only the candles shown: a scale
  * already stretched to where the price goes next would give the answer away (as in GuessVideo).

@@ -73,6 +73,8 @@ for (const lang of ['en', 'ru']) {
       expect(await violations(page), 'list').toEqual([]);
       await page.goto('/learn/pumps/');
       expect(await violations(page), 'article').toEqual([]);
+      await page.goto('/research/signals/');
+      expect(await violations(page), 'study').toEqual([]);
     });
 
     test('the record page', async ({ page }) => {

@@ -1,0 +1,33 @@
+/* The guides and the studies. */
+.le-article + p { margin-top: 28px; }
+.le-article p, .le-article ul { margin: 12px 0; max-width: 66ch; }
+.le-article > p { font-size: 17px; line-height: 1.6; }
+.le-article .si-lede { font-size: 18px; }
+.le-article ul { padding-left: 20px; }
+.le-article li { margin: 6px 0; }
+.le-index { list-style: none; margin-top: 20px; }
+.le-index a { display: block; padding: 18px 0; border-top: 1px solid var(--rule); color: inherit; text-decoration: none; }
+.le-index b { display: block; color: #fff; font-size: 18px; font-weight: 600; }
+.le-index a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.le-index span { color: var(--ink-2); }
+.le-article a:not(.si-btn) { color: var(--ink); text-underline-offset: 3px; }
+
+/* A chart of a study: a name and a number above each mark, so nothing shrinks on a phone. One colour,
+   white: green and red are the market's, and nothing here is up or down. */
+.re-chart { margin: 24px 0; padding: 18px; border: 1px solid var(--rule); border-radius: 8px; background: var(--bg-1); }
+.re-chart figcaption b { display: block; color: #fff; font-weight: 600; line-height: 1.35; }
+.re-chart figcaption span { display: block; margin-top: 4px; color: var(--ink-3); font-size: 14px; line-height: 1.45; }
+.re-chart ul { list-style: none; max-width: none; margin: 18px 0 0; padding: 0; }
+.re-chart li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin: 0 0 14px; }
+.re-name { color: var(--ink); font-size: 15px; }
+.re-value { color: var(--ink-2); font-size: 14px; font-variant-numeric: tabular-nums; }
+.re-track { position: relative; flex: 0 0 100%; height: 14px; background: var(--rule-soft); }
+.re-track i { position: absolute; }
+.re-bar { inset-block: 3px; border-radius: 0 4px 4px 0; background: var(--ink-2); }
+.re-range { inset-block: 4px; border-radius: 3px; background: var(--ink-3); opacity: .55; }
+.re-dot { z-index: 1; top: 2px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--bg-1); }
+.re-ref { inset-block: -3px; width: 0; border-left: 2px dashed var(--ink-2); margin-left: -1px; }
+.re-ticks { position: relative; height: 18px; color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; }
+.re-ticks span { position: absolute; transform: translateX(-50%); }
+.re-ticks .first { transform: none; }
+.re-ticks .last { transform: translateX(-100%); }
