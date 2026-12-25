@@ -31,7 +31,7 @@ const SHOTS: Shot[] = [
     path: () => '/record/',
     langs: PUBLIC,
     hide: ['#rec-meta'],
-    drop: ['#rec-kpi', '.rec-table', '.rec-how'],
+    drop: ['#rec-kpi', '.rec-table', '.rec-cmp', '.rec-how'],
   },
   {
     name: 'play',
