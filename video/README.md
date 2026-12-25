@@ -125,6 +125,22 @@ The game takes a bigger set than the videos (its own file: `--file` leaves `publ
   `public/spot-usdt.json`; `--refresh-spot` asks the archive again;
 - five that went up and five that went down in every pack, so "always higher" is worth a coin.
 
+### The round of the day
+
+One chart a day, the same for everyone, changed at midnight UTC. Its stock is
+`web/public/play/daily/NNN.json`, one file a day, with `index.json` holding the first day and how many
+there are; past the end it starts over. The rules are those of the packs, and besides: no event from the
+packs, no coin twice within a week, about as many ups as downs. New rounds go after the old ones, so
+nobody's day changes:
+
+```bash
+node scripts/archive-events.mjs --days 45 --pairs 130 --max 500 --per-coin 4 --file /tmp/daily.json
+node scripts/play-rounds.mjs --daily --events /tmp/daily.json
+node scripts/play-rounds.mjs --left     # days of new rounds left
+```
+
+A test wants at least sixty days in the stock; `audit.yml` warns once a week when fewer than 30 are left.
+
 ## Broken frames
 
 With two or more render tabs at once, Chrome now and then handed over a frame of the wrong size
@@ -205,6 +221,19 @@ node scripts/series.mjs --stills     # three frames per part
 
 Next to the videos: `voiceover.md` (the narration with the second each line starts, to record
 over the video) and `captions.txt`.
+
+## The fourteen videos of the launch
+
+`docs/LAUNCH.md` posts one video a day for two weeks. `scripts/launch.mjs` picks them: parts 1 to 3 of the
+series on days 1, 4 and 9, a guess on day 6, the other formats in turns, no event twice.
+
+```bash
+node scripts/launch.mjs            # what goes on which day
+CONCURRENCY=1 node scripts/launch.mjs --render
+```
+
+`--render` renders what is missing and fills `out/launch/`: `day-01.mp4` to `day-14.mp4`, covers, and
+`plan.md` with the hook, the post to paste and the narration for the parts of the series. It posts nothing.
 
 ## How a video is told
 
