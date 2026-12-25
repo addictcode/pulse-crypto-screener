@@ -31,6 +31,9 @@ export const tone = (v: number | null, threshold = 0.02): Tone =>
 
 export const hms = (time: number) => new Date(time).toISOString().slice(11, 19);
 
+/** Anything from the network goes through this on its way into markup, coin names included. */
+export const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
 /** BTCUSDT -> BTC. Every pair here is USDT-margined, so the quote is noise. */
 export const base = (symbol: string) => symbol.replace(/USDT$/, '');
 

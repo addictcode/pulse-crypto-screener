@@ -221,9 +221,9 @@ Workflow `ci.yml` после зелёных тестов на `main` заход�
    ```bash
    deploy/home.sh publish https://mypulse.duckdns.org
    ```
-   Постоянная ссылка ведёт только на `*.trycloudflare.com` и `*.duckdns.org`; для своего домена
-   его надо добавить в проверку адреса в `index.html` в корне репозитория и влить в `main`:
-   `deploy/home.sh publish` читает правило оттуда.
+   Постоянная ссылка ведёт только на `*.trycloudflare.com` и `*.duckdns.org`; свой домен
+   надо вписать в `OWN_DOMAIN` в `index.html` в корне репозитория и влить в `main`:
+   `deploy/home.sh publish` читает его оттуда.
 6. **Погасить стек на маке.** Данные остаются в Docker-томе — ещё одна копия на всякий случай:
    ```bash
    deploy/home.sh stop

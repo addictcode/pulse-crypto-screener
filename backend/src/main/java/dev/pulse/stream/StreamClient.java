@@ -26,23 +26,44 @@ final class StreamClient {
     static final int BUFFER_LIMIT_BYTES = 4 * 1024 * 1024;
 
     private final WebSocketSession session;
+    private final StreamStats stats;
     private final Runnable onClosed;
-    private final BlockingQueue<TextMessage> queue = new LinkedBlockingQueue<>();
+    private record Waiting(TextMessage message, long since) {
+    }
+
+    private final BlockingQueue<Waiting> queue = new LinkedBlockingQueue<>();
     private final AtomicInteger queuedBytes = new AtomicInteger();
     private final AtomicBoolean closed = new AtomicBoolean();
     /** When the message being written now was started; 0 while nothing is. */
     private volatile long sendingSince;
     private final Thread writer;
+    private final Focus focus = new Focus();
+    private long talkingSince;
+    private int said;
 
     /** @param onClosed told once, when this client gets no more messages */
-    StreamClient(WebSocketSession session, Runnable onClosed) {
+    StreamClient(WebSocketSession session, StreamStats stats, Runnable onClosed) {
         this.session = session;
+        this.stats = stats;
         this.onClosed = onClosed;
         this.writer = Thread.ofVirtual().name("stream-" + session.getId()).unstarted(this::write);
     }
 
     void start() {
         writer.start();
+    }
+
+    Focus focus() {
+        return focus;
+    }
+
+    /** Whether this browser may still say something in the current minute. */
+    synchronized boolean mayTalk(long now, int perMinute) {
+        if (now - talkingSince >= 60_000) {
+            talkingSince = now;
+            said = 0;
+        }
+        return ++said <= perMinute;
     }
 
     /** Never blocks. */
@@ -59,7 +80,7 @@ final class StreamClient {
             close("too much is waiting to be sent");
             return;
         }
-        queue.add(message);
+        queue.add(new Waiting(message, System.currentTimeMillis()));
     }
 
     /** The connection is over: nothing more to write. */
@@ -73,11 +94,14 @@ final class StreamClient {
     private void write() {
         try {
             while (!closed.get()) {
-                TextMessage message = queue.take();
+                Waiting next = queue.take();
+                TextMessage message = next.message();
                 sendingSince = System.currentTimeMillis();
                 session.sendMessage(message);
                 sendingSince = 0;
                 queuedBytes.addAndGet(-message.getPayloadLength());
+                long now = System.currentTimeMillis();
+                stats.sent(now, now - next.since(), message.getPayloadLength());
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -91,6 +115,7 @@ final class StreamClient {
             return;
         }
         log.debug("closing client {}: {}", session.getId(), why);
+        stats.tooSlow();
         onClosed.run();
         queue.clear();
         // closing waits for the write in progress, so it must not happen on the broadcaster's thread

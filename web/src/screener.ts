@@ -224,6 +224,7 @@ export class Screener {
         if (visible.has(next.symbol)) this.refreshRow(prev, next);
       });
     });
+    market.watch(() => [this.state.selected, 'BTCUSDT', 'ETHUSDT', ...this.visibleSymbols()]);
     market.sparklinesUpdated.on(() => this.refreshSparklines());
     market.wallsUpdated.on(() => this.refreshColumn('wall'));
     market.gapsUpdated.on(() => this.refreshColumn('fgap'));

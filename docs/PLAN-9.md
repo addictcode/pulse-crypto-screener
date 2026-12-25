@@ -55,7 +55,7 @@
 5. Тот же расчёт в `web/src/lite/`, сверка через `parity.json`.
 6. Тест на словари и серверные тексты: слова прогноза на всех языках не проходят.
 
-### Часть 2. Наплыв и сервер
+### Часть 2. Наплыв и сервер (сделано 25.12.2026)
 
 Файлы: `backend` пакеты `stream`, `exchange`, `config`, `status`; `web/src/market.ts`, `web/public/sw.js`,
 `web/Caddyfile`, `web/Dockerfile`; `deploy/`, `loadtest/`, `index.html`.

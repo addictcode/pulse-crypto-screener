@@ -32,6 +32,15 @@ final class RowDiffer {
         this.keyframeEvery = keyframeEvery;
     }
 
+    /** Nobody was listening for a while: what was sent last no longer says what a browser has. */
+    void reset() {
+        lastSent.clear();
+    }
+
+    void forget(List<String> symbols) {
+        lastSent.keySet().removeAll(symbols);
+    }
+
     /** Partial rows: always the symbol, plus every field that differs from what was sent last. */
     List<Map<String, Object>> diff(List<SymbolMetrics> rows) {
         boolean keyframe = ++tick % keyframeEvery == 0;

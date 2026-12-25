@@ -54,6 +54,31 @@ test.describe('stale data', () => {
     await expect(page.locator('.stale-banner')).toBeHidden();
   });
 
+  test('an old answer kept by a cache does not pass for live, and the page recovers by itself', async ({ page }) => {
+    await page.clock.install();
+    await fakeBackend(page);
+    let kept: string | null = null;
+    let down = false;
+    await page.route('**/api/summary', async (route) => {
+      if (!down) return route.fallback();
+      // the server is gone; whatever stands in front of it repeats what it last heard
+      return kept ? route.fulfill({ contentType: 'application/json', body: kept }) : route.fulfill({ status: 502 });
+    });
+    page.on('response', async (response) => {
+      if (!down && response.url().endsWith('/api/summary')) kept = await response.text().catch(() => kept);
+    });
+    await page.goto('/');
+    await expect(page.locator('#s-pairs')).not.toHaveText('–');
+    await expect.poll(() => kept).not.toBeNull();
+    down = true;
+    await page.clock.runFor(40_000);
+    await expect(page.locator('.stale-banner')).toContainText('No data from the Pulse server for');
+
+    down = false;
+    await page.clock.runFor(8_000);
+    await expect(page.locator('.stale-banner')).toBeHidden();
+  });
+
   test('the terminal says so when the exchange data is old', async ({ page }) => {
     await fakeBackend(page, { feedAge: 60_000 });
     await page.goto('/app/#screener:BTCUSDT');

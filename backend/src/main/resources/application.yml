@@ -38,7 +38,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,pulse
   endpoint:
     health:
       # not reachable from outside: Caddy only proxies /api and /ws
@@ -59,6 +59,8 @@ pulse:
     max-streams-per-connection: 800
     rest-requests-per-second: 15
     open-interest-poll: 60s
+    # new and delisted pairs: one request of weight 1
+    listing-poll: 5m
     stale-after: 30s
   bybit:
     enabled: ${PULSE_BYBIT_ENABLED:true}

@@ -89,6 +89,14 @@ final class BinanceStreamConnection implements WebSocket.Listener {
         return lastFrameAt;
     }
 
+    int streamCount() {
+        return streams.size();
+    }
+
+    boolean carries(String stream) {
+        return streams.contains(stream);
+    }
+
     void subscribe(Collection<String> added) {
         List<String> fresh = added.stream().filter(streams::add).toList();
         sendInBackground("SUBSCRIBE", fresh);

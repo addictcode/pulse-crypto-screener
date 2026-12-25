@@ -36,6 +36,14 @@ public sealed interface StreamMessage {
         }
     }
 
+    /** Pairs the exchange delisted: the page drops their rows. */
+    record Gone(List<String> symbols) implements StreamMessage {
+        @JsonProperty
+        public String type() {
+            return "gone";
+        }
+    }
+
     record Liquidations(List<Liquidation> items) implements StreamMessage {
         @JsonProperty
         public String type() {

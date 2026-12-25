@@ -6,7 +6,7 @@ import './styles.css';
 
 import { Alerts } from './alerts';
 import { base } from './format';
-import { STANDALONE, pollSummary, startFeed, watchFeedAge, watchVenues } from './api';
+import { STANDALONE, pollSummary, watchFeedAge, watchVenues } from './api';
 import { INTERVALS, PriceChart } from './chart';
 import { ClipFrame } from './clip';
 import { Densities } from './densities';
@@ -18,6 +18,7 @@ import { ICONS, mountIcons } from './icons';
 import { InstrumentPanel } from './instrument';
 import { LiquidationsPanel } from './liquidations';
 import { Market } from './market';
+import { startFeed } from './stream';
 import { Masthead } from './masthead';
 import { Palette, type Command } from './palette';
 import { Screener } from './screener';

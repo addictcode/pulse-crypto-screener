@@ -7,12 +7,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -52,10 +55,12 @@ public class BinanceAdapter implements ExchangeAdapter {
     private final HttpClient http = HttpClient.newHttpClient();
     private final List<BinanceStreamConnection> connections = new CopyOnWriteArrayList<>();
     private final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
-    private final AtomicInteger historyLoaded = new AtomicInteger();
+    private final Set<String> historyLoaded = ConcurrentHashMap.newKeySet();
     private final AtomicInteger openInterestPending = new AtomicInteger();
 
     private volatile List<Instrument> instruments = List.of();
+    /** The first load is over; before that a changed list would race with it. */
+    private volatile boolean bootstrapped;
     private volatile Map<String, Integer> fundingHours = Map.of();
 
     private final ApplicationEventPublisher events;
@@ -93,6 +98,7 @@ public class BinanceAdapter implements ExchangeAdapter {
             loadOpenInterestHistory();
             loadDayHistory();
             pollOpenInterest();
+            bootstrapped = true;
             // the depth feed waits for this: its snapshots are expensive and should not compete with history
             events.publishEvent(new BinanceBootstrapped());
         } catch (RuntimeException e) {
@@ -102,12 +108,98 @@ public class BinanceAdapter implements ExchangeAdapter {
         }
     }
 
+    /** Fewer pairs than this share of the known ones is a broken answer, not a mass delisting. */
+    static final double PLAUSIBLE_SHARE = 0.8;
+
+    /**
+     * Binance lists a new contract every few days and takes some away, and the first hours of a new
+     * one are its liveliest. The list is one light request, so it is asked for every few minutes:
+     * a new pair gets its stream and history, one that is gone leaves, and nobody else's stream is
+     * touched.
+     */
+    @Scheduled(fixedDelayString = "${pulse.binance.listing-poll:5m}", initialDelayString = "${pulse.binance.listing-poll:5m}")
+    void refreshInstruments() {
+        if (!bootstrapped) {
+            return;
+        }
+        List<Instrument> known = instruments;
+        List<Instrument> listed;
+        try {
+            listed = rest.instruments();
+        } catch (RuntimeException e) {
+            log.warn("Binance: the list of pairs failed, keeping the known one: {}", e.getMessage());
+            return;
+        }
+        if (listed.size() < known.size() * PLAUSIBLE_SHARE) {
+            log.warn("Binance: {} pairs listed, {} known: not taken at its word", listed.size(), known.size());
+            return;
+        }
+        Set<String> before = symbols(known);
+        Set<String> after = symbols(listed);
+        List<Instrument> added = listed.stream().filter(i -> !before.contains(i.symbol())).toList();
+        List<String> gone = before.stream().filter(s -> !after.contains(s)).toList();
+        if (added.isEmpty() && gone.isEmpty()) {
+            return;
+        }
+        instruments = listed;
+        historyLoaded.removeAll(gone);
+        sink.onInstruments(listed);
+        connections.forEach(c -> c.unsubscribe(gone.stream().map(BinanceAdapter::klines).toList()));
+        subscribe(added.stream().map(i -> klines(i.symbol())).toList());
+        log.info("Binance: pairs listed: {}, delisted: {}", added.stream().map(Instrument::symbol).toList(), gone);
+        for (Instrument instrument : added) {
+            workers.submit(() -> {
+                loadCandles(instrument.symbol());
+                loadDay(instrument.symbol());
+                loadOpenInterest(instrument.symbol());
+            });
+        }
+        if (!added.isEmpty()) {
+            workers.submit(this::refreshFundingIntervals);
+        }
+    }
+
+    /** Into connections that have room, and new ones only for what does not fit. */
+    private void subscribe(List<String> streams) {
+        List<String> left = new ArrayList<>(streams);
+        for (BinanceStreamConnection connection : connections) {
+            int room = Math.min(left.size(), config.maxStreamsPerConnection() - connection.streamCount());
+            if (room > 0) {
+                List<String> part = left.subList(0, room);
+                connection.subscribe(List.copyOf(part));
+                part.clear();
+            }
+        }
+        if (!left.isEmpty()) {
+            open(left);
+        }
+    }
+
+    boolean streams(String symbol) {
+        return connections.stream().anyMatch(c -> c.carries(klines(symbol)));
+    }
+
+    private static String klines(String symbol) {
+        return symbol.toLowerCase(Locale.ROOT) + "@kline_1m";
+    }
+
+    private static Set<String> symbols(List<Instrument> instruments) {
+        return instruments.stream().map(Instrument::symbol).collect(Collectors.toSet());
+    }
+
     private void openStreams() {
+        // a bootstrap that failed halfway starts over: its connections must not stay beside the new ones
+        connections.forEach(BinanceStreamConnection::stop);
+        connections.clear();
         List<String> streams = new ArrayList<>(MARKET_WIDE_STREAMS);
-        instruments.forEach(i -> streams.add(i.symbol().toLowerCase(Locale.ROOT) + "@kline_1m"));
+        instruments.forEach(i -> streams.add(klines(i.symbol())));
+        open(streams);
+    }
+
+    private void open(List<String> streams) {
         URI uri = URI.create(config.streamUrl());
         int perConnection = config.maxStreamsPerConnection();
-        for (int from = 0, n = 0; from < streams.size(); from += perConnection, n++) {
+        for (int from = 0, n = connections.size(); from < streams.size(); from += perConnection, n++) {
             List<String> shard = streams.subList(from, Math.min(streams.size(), from + perConnection));
             BinanceStreamConnection connection = new BinanceStreamConnection("binance-" + n, http, uri, shard,
                     frame -> parser.dispatch(frame, sink));
@@ -120,17 +212,19 @@ public class BinanceAdapter implements ExchangeAdapter {
         long started = System.currentTimeMillis();
         List<Future<?>> pending = new ArrayList<>();
         for (Instrument instrument : instruments) {
-            pending.add(workers.submit(() -> {
-                try {
-                    sink.onCandleHistory(instrument.symbol(), rest.historyKlines(instrument.symbol(), config.klineHistory()));
-                    historyLoaded.incrementAndGet();
-                } catch (RuntimeException e) {
-                    log.warn("Binance: klines for {} failed: {}", instrument.symbol(), e.getMessage());
-                }
-            }));
+            pending.add(workers.submit(() -> loadCandles(instrument.symbol())));
         }
         awaitAll(pending);
-        log.info("Binance: candle history for {} symbols in {} s", historyLoaded.get(), (System.currentTimeMillis() - started) / 1000);
+        log.info("Binance: candle history for {} symbols in {} s", historyLoaded.size(), (System.currentTimeMillis() - started) / 1000);
+    }
+
+    private void loadCandles(String symbol) {
+        try {
+            sink.onCandleHistory(symbol, rest.historyKlines(symbol, config.klineHistory()));
+            historyLoaded.add(symbol);
+        } catch (RuntimeException e) {
+            log.warn("Binance: klines for {} failed: {}", symbol, e.getMessage());
+        }
     }
 
     private static void awaitAll(List<Future<?>> pending) {
@@ -171,17 +265,19 @@ public class BinanceAdapter implements ExchangeAdapter {
     private void loadOpenInterestHistory() {
         List<Future<?>> pending = new ArrayList<>();
         for (Instrument instrument : instruments) {
-            pending.add(workers.submit(() -> {
-                try {
-                    rest.openInterestHistory(instrument.symbol(), OPEN_INTEREST_HISTORY_POINTS)
-                            .forEach(p -> sink.onOpenInterest(instrument.symbol(), p.contracts(), p.time()));
-                } catch (RuntimeException e) {
-                    log.debug("Binance: open interest history for {} failed: {}", instrument.symbol(), e.getMessage());
-                }
-            }));
+            pending.add(workers.submit(() -> loadOpenInterest(instrument.symbol())));
         }
         awaitAll(pending);
         log.info("Binance: open interest history loaded");
+    }
+
+    private void loadOpenInterest(String symbol) {
+        try {
+            rest.openInterestHistory(symbol, OPEN_INTEREST_HISTORY_POINTS)
+                    .forEach(p -> sink.onOpenInterest(symbol, p.contracts(), p.time()));
+        } catch (RuntimeException e) {
+            log.debug("Binance: open interest history for {} failed: {}", symbol, e.getMessage());
+        }
     }
 
     /**
@@ -239,7 +335,7 @@ public class BinanceAdapter implements ExchangeAdapter {
      */
     @Scheduled(fixedDelay = 20_000, initialDelay = 60_000)
     void fillCandleGaps() {
-        if (historyLoaded.get() == 0) {
+        if (historyLoaded.isEmpty()) {
             return; // still starting: the full history load is on its way
         }
         List<String> symbols = sink.takeCandleGaps(GAPS_PER_ROUND);
@@ -298,7 +394,7 @@ public class BinanceAdapter implements ExchangeAdapter {
         Long lastFrame = connections.stream().mapToLong(BinanceStreamConnection::lastFrameAt).filter(t -> t > 0).boxed()
                 .max(Long::compare).orElse(null);
         int open = (int) connections.stream().filter(BinanceStreamConnection::isOpen).count();
-        return new ExchangeStatus(name(), instruments.size(), historyLoaded.get(), connections.size(), open, lastFrame);
+        return new ExchangeStatus(name(), instruments.size(), historyLoaded.size(), connections.size(), open, lastFrame);
     }
 
     @PreDestroy
