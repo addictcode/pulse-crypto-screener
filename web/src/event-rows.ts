@@ -1,7 +1,7 @@
 import './events.css';
 
 import { signalWords, since, tapeWords, type Words } from './event-text';
-import { base } from './format';
+import { base, escapeHtml } from './format';
 import type { Market } from './market';
 import type { SignalType, TapeKind } from './types';
 
@@ -24,7 +24,7 @@ export function eventRows(market: Pick<Market, 'signals' | 'tape'>, demo: boolea
   return rows.sort((a, b) => b.time - a.time);
 }
 
-export const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export { escapeHtml };
 
 /** The phrase with its number coloured; `lead` puts the coin's name in front. */
 export function phraseHtml(w: Words, lead = ''): string {
