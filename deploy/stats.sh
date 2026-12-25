@@ -22,7 +22,7 @@ print("отдаём         %d КБ/с до сжатия" % n["kilobytesPerSecon
 print("запросов       %d, из них с ошибкой сервера %d" % (r["requests"], r["serverErrors"]))
 print("память Java    %d из %d МБ" % (r["heapUsedMb"], r["heapMaxMb"]))
 print("рынок          %d пар, данным %s" % (r["pairs"], age))'
-  docker stats --no-stream --format '{{.Name}}: процессор {{.CPUPerc}}, память {{.MemUsage}}' $(compose ps -q)
+  compose ps -q | xargs docker stats --no-stream --format '{{.Name}}: процессор {{.CPUPerc}}, память {{.MemUsage}}'
 }
 if [ "${1:-}" = watch ]; then
   while true; do clear; date '+%H:%M:%S'; show; sleep 10; done
