@@ -9,8 +9,8 @@ test('the record says what the numbers mean and links the study behind it', asyn
   await expect(shows.locator('h2')).toHaveText('What the record shows');
   await expect(shows).toContainText('not what comes next');
   const study = shows.locator('a.rec-study').first();
-  await expect(study).toHaveAttribute('href', /research\/signals-2026-10\.md$/);
-  await expect(shows.locator('a.rec-study-2')).toHaveAttribute('href', /research\/oi-funding-2026-11\.md$/);
+  await expect(study).toHaveAttribute('href', /^\.\.\/research\/signals\/$/);
+  await expect(shows.locator('a.rec-study-2')).toHaveAttribute('href', /^\.\.\/research\/liveness\/$/);
   await expect(shows).toContainText('market waking up');
 
   await page.locator('#lang [data-lang="ru"]').click();
@@ -24,6 +24,24 @@ test('the record says how many signals the exchange candles confirmed', async ({
   await fakeBackend(page);
   await page.goto('/record/');
   await expect(page.locator('#rec-meta')).toContainText('checked against exchange candles: 37 of 38');
+});
+
+test('the live share stands beside the archive one, and a small sample says it is small', async ({ page }) => {
+  await fakeBackend(page);
+  const horizons = (n: number, upShare: number) => ['5m', '15m', '1h'].map((horizon) => ({ horizon, n, upShare, avg: 0 }));
+  await page.route('**/api/signals/stats**', (route) =>
+    route.fulfill({ json: [
+      { type: 'PUMP', direction: 1, label: 'Pump', horizons: horizons(412, 0.47) },
+      { type: 'FUNDING', direction: 1, label: 'Funding', horizons: horizons(31, 0.61) },
+    ] }),
+  );
+  await page.goto('/record/');
+  const rows = page.locator('#rec-cmp-rows tr');
+  await expect(rows).toHaveCount(5);
+  await expect(rows.nth(0)).toHaveText(/Pump\s*47%of 412\s*44%of 5,935/);
+  await expect(rows.nth(1)).toContainText('nothing yet');
+  await expect(rows.nth(4)).toContainText('of 31, few signals yet');
+  await expect(rows.nth(4).locator('td.few')).toHaveCount(1);
 });
 
 test.describe('in Russian', () => {

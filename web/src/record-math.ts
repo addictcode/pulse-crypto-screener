@@ -20,6 +20,21 @@ export function followed(stats: OutcomeStats, horizon: number): Followed | null 
   return { n: cell.n, move: up ? cell.avg : -cell.avg, share: up ? cell.upShare : 1 - cell.upShare };
 }
 
+/** Below this many the share swings by ten points either way on chance alone. */
+export const FEW = 100;
+
+/**
+ * The same share on the archive: the hour after a signal, the half of the data kept aside for checking.
+ * From research/signals-2026-10.md and, for the last two, research/oi-funding-2026-11.md.
+ */
+export const ARCHIVE: Array<{ type: string; label: string; share: number; n: number }> = [
+  { type: 'PUMP', label: 'Pump', share: 0.44, n: 5_935 },
+  { type: 'DUMP', label: 'Dump', share: 0.45, n: 5_454 },
+  { type: 'VOLUME', label: 'Volume', share: 0.46, n: 21_685 },
+  { type: 'OPEN_INTEREST', label: 'Open interest', share: 0.45, n: 1_844 },
+  { type: 'FUNDING', label: 'Funding', share: 0.56, n: 583 },
+];
+
 /** Every directional signal at one horizon taken together, each kind weighted by its count. */
 export function overall(all: OutcomeStats[], horizon: number): Followed | null {
   let n = 0;

@@ -51,3 +51,19 @@ jobs:
             echo "Remotion in use: $used, newest: $latest, its zod: $zod (GHSA-mrhx-c7xc-m3w5 is fixed in zod 4.6.6)."
           } >> "$GITHUB_STEP_SUMMARY"
           cat "$GITHUB_STEP_SUMMARY"
+
+  # The round of the day starts over when its stock ends. That is not a failure, only a reminder.
+  daily-rounds:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Days of new rounds left
+        run: |
+          left=$(node video/scripts/play-rounds.mjs --left)
+          echo "Rounds of the day: $left days left" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$left" -lt 30 ]; then
+            echo "::warning::Only $left days of new rounds of the day left. How to add more: video/README.md, \"Rounds of the game\""
+          fi
