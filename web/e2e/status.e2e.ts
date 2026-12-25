@@ -55,6 +55,8 @@ test.describe('stale data', () => {
   });
 
   test('an old answer kept by a cache does not pass for live, and the page recovers by itself', async ({ page }) => {
+    // without the planet: a slow CI machine draws it on its processor, for longer than the test may take
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.clock.install();
     await fakeBackend(page);
     let kept: string | null = null;
@@ -71,12 +73,19 @@ test.describe('stale data', () => {
     await expect(page.locator('#s-pairs')).not.toHaveText('–');
     await expect.poll(() => kept).not.toBeNull();
     down = true;
-    await page.clock.runFor(40_000);
-    await expect(page.locator('.stale-banner')).toContainText('No data from the Pulse server for');
+    // in steps of one poll: runFor would also play every animation frame of these forty seconds
+    for (let s = 0; s < 40; s += 5) {
+      await page.clock.fastForward(5_000);
+      await page.waitForTimeout(50);
+    }
+    const bar = page.locator('.stale-banner');
+    await expect(bar).toContainText('No data from the Pulse server for');
 
     down = false;
-    await page.clock.runFor(8_000);
-    await expect(page.locator('.stale-banner')).toBeHidden();
+    await expect(async () => {
+      await page.clock.fastForward(5_000);
+      await expect(bar).toBeHidden({ timeout: 500 });
+    }).toPass({ timeout: 10_000 });
   });
 
   test('the terminal says so when the exchange data is old', async ({ page }) => {
