@@ -36,6 +36,7 @@ public class MarketStore implements MarketSink {
     private final Deque<Liquidation> recentLiquidations = new ArrayDeque<>();
     private final LiquidationTally tally = new LiquidationTally(System.currentTimeMillis());
     private volatile long outlierLoggedAt;
+    private volatile Liveness.Mood mood;
 
     @Override
     public void onInstruments(List<Instrument> instruments) {
@@ -99,6 +100,11 @@ public class MarketStore implements MarketSink {
     }
 
     @Override
+    public void onDayHistory(String symbol, List<Candle> candles) {
+        update(symbol, s -> s.applyDayHistory(candles));
+    }
+
+    @Override
     public void onOpenInterest(String symbol, double contracts, long time) {
         update(symbol, s -> s.applyOpenInterest(contracts, time));
     }
@@ -126,6 +132,32 @@ public class MarketStore implements MarketSink {
     public double volume24h(String symbol) {
         SymbolState state = states.get(symbol);
         return state == null ? 0 : state.quoteVolume24h();
+    }
+
+    /** The whole market against its usual hour; empty until most of the traded pairs have a day behind them. */
+    public Optional<Liveness> liveness() {
+        double moved = 0;
+        double usual = 0;
+        int traded = 0;
+        int known = 0;
+        for (SymbolState state : states.values()) {
+            if (state.quoteVolume24h() < Liveness.MIN_VOLUME) {
+                continue;
+            }
+            traded++;
+            double[] hour = state.hourAgainstUsual();
+            if (hour != null) {
+                moved += hour[0];
+                usual += hour[1];
+                known++;
+            }
+        }
+        if (known < Liveness.MIN_PAIRS || known * 2 < traded) {
+            return Optional.empty();
+        }
+        double times = moved / usual;
+        mood = Liveness.mood(times, mood);
+        return Optional.of(new Liveness(Math.round(times * 10) / 10.0, mood, known));
     }
 
     /** USD liquidated across the market since {@code from}, by hour; see {@link LiquidationTally}. */

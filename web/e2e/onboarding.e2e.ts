@@ -78,6 +78,6 @@ test.describe('on a phone', () => {
     });
     await page.goto('/app/');
     backend.push({ type: 'tape', items: [{ kind: 'PUMP_5M', symbol: 'SOLUSDT', time: Date.now() - 30_000, price: 120, value: 3.4 }] });
-    await expect(page.locator('.feed-card .fc-what').first()).toHaveText(/livelier than an ordinary hour, either way/);
+    await expect(page.locator('.feed-card .fc-what').first()).toHaveText(/1\.8 times further than usual on average, up or down/);
   });
 });

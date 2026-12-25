@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { type Candle, changePct, natr, openInterestChangePct, type OpenInterestPoint, sparkline, surge, toBuckets } from './metrics';
+import { HOUR_AFTER } from '../hour-after';
+import { type Candle, changePct, CLOSES_KEPT, liveness, moodOf, natr, openInterestChangePct, type OpenInterestPoint, sparkline, surge, toBuckets, usualHourMove } from './metrics';
 import { detectWalls, type Levels } from './walls';
 
 // The demo computes the market in the browser with a copy of the backend's calculations. Both run
@@ -23,6 +24,13 @@ interface Fixture {
       openInterestChangePct15: number | null;
       buckets5: Candle[];
     };
+  };
+  liveness: {
+    closes: Array<number | null>;
+    short: number[];
+    ch1h: number;
+    moods: Array<[number, 'CALM' | 'USUAL' | 'LIVELY' | null]>;
+    expected: { usual: number; tooShort: null; live: number; moods: string[]; hourAfter: Record<string, number | null> };
   };
   walls: {
     bids: Levels;
@@ -66,6 +74,16 @@ describe('the demo computes what the server computes', () => {
     const line = sparkline(candles, 24);
     expect(line).toHaveLength(expected.sparkline24.length);
     line.forEach((v, i) => same(v, expected.sparkline24[i]));
+  });
+
+  it('what is usual for a pair, how lively it and the market are', () => {
+    const { closes, short, ch1h, moods, expected: e } = fixture.liveness;
+    expect(closes).toHaveLength(CLOSES_KEPT);
+    same(usualHourMove(closes), e.usual);
+    same(usualHourMove(short), e.tooShort);
+    same(liveness(ch1h, usualHourMove(closes)), e.live);
+    expect(moods.map(([times, previous]) => moodOf(times, previous))).toEqual(e.moods);
+    expect(HOUR_AFTER).toEqual(e.hourAfter);
   });
 
   it('walls on a book both sides read the same way', () => {

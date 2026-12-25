@@ -5,6 +5,12 @@ import java.util.Optional;
 
 /** The live lists at /top/: the words of each page, in both languages. */
 enum TopList {
+    WAKING("waking", "Waking up", "Оживают",
+            "Crypto futures waking up now", "Монеты, которые сейчас оживают",
+            "Coins on Binance futures whose last hour is at least twice as wide as their usual hour, live.",
+            "Монеты на фьючерсах Binance, у которых последний час минимум вдвое размашистее их обычного часа, в реальном времени.",
+            "×2 means that in the last hour the price travelled twice as far as in an average hour of the day before, up or down. It says where the market is awake, not where the price goes next. Pairs that trade less than $5M a day are left out.",
+            "×2 значит, что за последний час цена прошла вдвое больше, чем в среднем за час предыдущих суток, вверх или вниз. Это о том, где рынок проснулся, а не о том, куда пойдёт цена. Пары с оборотом меньше $5M в сутки не показаны."),
     GAINERS("gainers", "Top gainers", "Растут сильнее всех",
             "Top crypto futures gainers today", "Топ растущих монет сегодня",
             "Coins on Binance futures that rose the most in 24 hours, live.",

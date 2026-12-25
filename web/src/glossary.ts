@@ -12,15 +12,14 @@ export const TERMS = {
   wall: 'A wall: a resting order in the order book many times larger than the levels around it. It may hold the price for a while, or be pulled.',
   liquidation: 'A liquidation: the exchange closes a position that ran out of margin. Waves of them come with sharp moves.',
   surge: 'Volume surge: trading in the last five minutes against this pair\'s hourly pace. 3× is three times as busy as usual.',
-  natr: 'NATR: the average range of one candle in percent of the price. How widely this pair usually swings.',
+  live: 'Liveliness: how far the price went in the last hour against an average hour of the day before. ×2 is twice as far, up or down.',
 } as const;
 
 export type Term = keyof typeof TERMS;
 
 /**
- * One line for the live feed: what an event is, never where the price goes next. After a pump,
- * dump, volume or open interest signal the next hour is wider than usual (research/), and that is
- * all that is said about it.
+ * One line for the live feed: what an event is, never where the price goes next. What
+ * was measured about the hour after it is in hour-after.ts.
  */
 export function meaning(kind: SignalType | TapeKind | 'LIQUIDATION'): string {
   switch (kind) {
@@ -30,7 +29,7 @@ export function meaning(kind: SignalType | TapeKind | 'LIQUIDATION'): string {
     case 'DUMP':
     case 'DUMP_1M':
     case 'DUMP_5M':
-      return t('A sharp move in minutes. The hour after one is usually livelier than an ordinary hour, either way.');
+      return t('A sharp move of the price in a few minutes.');
     case 'VOLUME':
       return t('Far busier trading than this pair\'s usual pace: the market woke up here.');
     case 'OPEN_INTEREST':

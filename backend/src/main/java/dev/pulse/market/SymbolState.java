@@ -31,6 +31,7 @@ final class SymbolState {
     private final Deque<Candle> candles = new ArrayDeque<>();
     private final Deque<OpenInterestPoint> openInterest = new ArrayDeque<>();
     private final Deque<Liquidation> liquidations = new ArrayDeque<>();
+    private final HourMoves hours = new HourMoves();
 
     private double price;
     private double openPrice24h;
@@ -89,6 +90,7 @@ final class SymbolState {
         } else {
             return true; // late update for an older minute, the history already has it
         }
+        hours.minute(c);
         price = c.close();
         return true;
     }
@@ -144,6 +146,7 @@ final class SymbolState {
     synchronized void applyCandleHistory(List<Candle> history) {
         TreeMap<Long, Candle> merged = new TreeMap<>();
         history.forEach(c -> merged.put(c.openTime(), c));
+        history.stream().filter(Candle::closed).forEach(hours::minute);
         candles.forEach(c -> merged.put(c.openTime(), c));
         candles.clear();
         candles.addAll(merged.values());
@@ -151,6 +154,18 @@ final class SymbolState {
         if (price == 0 && !candles.isEmpty()) {
             price = candles.peekLast().close();
         }
+    }
+
+    /** Five-minute candles of the day before, for what an hour of this pair usually is. */
+    synchronized void applyDayHistory(List<Candle> bars) {
+        hours.day(bars);
+    }
+
+    /** The last hour's move and the usual one, in percent; null while either is unknown. */
+    synchronized double[] hourAgainstUsual() {
+        Double moved = MetricsCalculator.changePct(new ArrayList<>(candles), price, 60);
+        Double usual = hours.usual();
+        return moved == null || usual == null ? null : new double[] {Math.abs(moved), usual};
     }
 
     /**
@@ -207,7 +222,8 @@ final class SymbolState {
                 nextFundingTime,
                 round(oiUsd, 0),
                 round(MetricsCalculator.openInterestChangePct(oiHistory, now, 15), 2),
-                Math.round(liq5m));
+                Math.round(liq5m),
+                round(MetricsCalculator.liveness(MetricsCalculator.changePct(history, price, 60), hours.usual()), 1));
     }
 
     /** USD liquidated in the last 5 minutes: [longs, shorts]. */

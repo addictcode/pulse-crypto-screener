@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import dev.pulse.depth.DensityScanner;
 import dev.pulse.depth.Wall;
 import dev.pulse.market.Liquidation;
+import dev.pulse.market.Liveness;
 import dev.pulse.market.MarketStore;
 import dev.pulse.market.SymbolMetrics;
 import dev.pulse.signal.Signal;
@@ -62,9 +63,10 @@ public class SummaryController {
      *                   them on its cards (every pair's would triple the answer)
      * @param feedAge    milliseconds since the exchange's newest frame, on the server's clock; past
      *                   {@link FeedAge#STALE_MS} the landing says the numbers are not live
+     * @param liveness   the whole market against its usual hour; null until a day of history is there
      */
     public record Summary(long ts, List<Row> rows, List<Liquidation> liquidations, Walls walls,
-            List<Signal> signals, List<TapeItem> tape, Map<String, List<Double>> sparklines, Long feedAge) {
+            List<Signal> signals, List<TapeItem> tape, Map<String, List<Double>> sparklines, Long feedAge, Liveness liveness) {
     }
 
     private record Built(long at, byte[] json) {
@@ -133,6 +135,7 @@ public class SummaryController {
                 recentSignals,
                 recentTape,
                 sparklines,
-                feed.at(now));
+                feed.at(now),
+                store.liveness().orElse(null));
     }
 }

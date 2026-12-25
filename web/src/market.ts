@@ -1,4 +1,4 @@
-import type { Liquidation, Signal, StreamMessage, SymbolMetrics, TapeItem, VenueGap, Wall } from './types';
+import type { Liquidation, Liveness, Signal, StreamMessage, SymbolMetrics, TapeItem, VenueGap, Wall } from './types';
 
 export type ConnectionState = 'connecting' | 'live' | 'reconnecting';
 
@@ -37,6 +37,8 @@ export class Market {
   private wallsBySymbol = new Map<string, Wall[]>();
   /** Binance against Bybit by symbol; empty while Bybit is off or unreachable. */
   gaps = new Map<string, VenueGap>();
+  /** The whole market's last hour against a usual one; null until a day of history is there. */
+  liveness: Liveness | null = null;
   connection: ConnectionState = 'connecting';
   /** Server timestamp of the newest tick, used to show how fresh the data is. */
   lastTick = 0;
@@ -63,6 +65,7 @@ export class Market {
   readonly newTape = new Emitter<TapeItem[]>();
   readonly connectionChanged = new Emitter<ConnectionState>();
   readonly gapsUpdated = new Emitter<void>();
+  readonly livenessChanged = new Emitter<Liveness | null>();
 
   // the first signals and tape a page receives are history, not news (see apply)
   private signalsLoaded = false;
@@ -163,6 +166,11 @@ export class Market {
     if (age === undefined) return;
     this.feedAge = age;
     this.feedAgeAt = Date.now();
+  }
+
+  setLiveness(next: Liveness | null) {
+    this.liveness = next;
+    this.livenessChanged.emit(next);
   }
 
   setConnection(state: ConnectionState) {

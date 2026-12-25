@@ -5,7 +5,7 @@ import type { CandleDto, PremiumOffer, Signal, SiteLinks, StreamMessage, SymbolM
 
 const row = (symbol: string, price: number, ch24h: number, vol24h: number, over: Partial<SymbolMetrics> = {}): SymbolMetrics => ({
   symbol, price, ch1m: 0.05, ch5m: 0.3, ch15m: 0.6, ch1h: 1.1, ch24h, high24h: price * 1.04, low24h: price * 0.95, vol24h,
-  surge: 1.2, natr: 0.8, funding: 0.01, nextFunding: Date.now() + 3 * 3_600_000, oi: vol24h / 2, oiCh15m: 0.4, liq5m: 0, ...over,
+  surge: 1.2, natr: 0.8, funding: 0.01, nextFunding: Date.now() + 3 * 3_600_000, oi: vol24h / 2, oiCh15m: 0.4, liq5m: 0, live: 1, ...over,
 });
 
 /** The market the fake backend serves: enough variety for sorting, filters and the heatmap. */
@@ -13,7 +13,7 @@ export const ROWS: SymbolMetrics[] = [
   row('BTCUSDT', 83_000, -1.2, 12e9),
   row('ETHUSDT', 2_500, -2.4, 9e9),
   row('SOLUSDT', 115, 3.5, 2e9),
-  row('WIFUSDT', 0.84, 9.6, 600e6, { ch5m: 2.8, surge: 4.1 }),
+  row('WIFUSDT', 0.84, 9.6, 600e6, { ch5m: 2.8, surge: 4.1, live: 3.2 }),
   row('DOGEUSDT', 0.087, 6.1, 480e6),
   row('XRPUSDT', 1.42, -7.3, 900e6, { ch5m: -2.2 }),
 ];
@@ -71,6 +71,7 @@ export async function fakeBackend(page: Page, options: { links?: SiteLinks; prem
     tape: [],
     sparklines: Object.fromEntries(ROWS.map((r) => [r.symbol, [1, 1.01, 0.99, 1.02, 1.03]])),
     feedAge: options.feedAge ?? 300,
+    liveness: { times: 1.4, mood: 'LIVELY', pairs: 180 },
   };
   const slim = ({ symbol, price, ch5m, ch24h, vol24h }: SymbolMetrics) => ({ symbol, price, ch5m, ch24h, vol24h });
   const remember = (message: StreamMessage) => {

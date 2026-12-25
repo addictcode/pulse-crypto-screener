@@ -1,5 +1,5 @@
 import { connect, type Market } from './market';
-import type { Answer, CandleDto, CoinAnswer, Explanation, PremiumOffer, SiteLinks, Liquidation, OutcomeStats, Positioning, SetupBoard, Signal, SignalAudit, SymbolMetrics, TapeItem, TelegramLinks, VenueGap, Wall } from './types';
+import type { Answer, CandleDto, CoinAnswer, Explanation, PremiumOffer, SiteLinks, Liquidation, Liveness, OutcomeStats, Positioning, SetupBoard, Signal, SignalAudit, SymbolMetrics, TapeItem, TelegramLinks, VenueGap, Wall } from './types';
 
 /**
  * Built as the standalone demo: no Pulse server, the page talks to the exchanges itself. Set at
@@ -115,6 +115,8 @@ export interface Summary {
   sparklines: Record<string, number[]>;
   /** Milliseconds since the exchange's newest frame on the server; null before the first. */
   feedAge?: number | null;
+  /** Missing from a server older than this page. */
+  liveness?: Liveness | null;
 }
 
 /** How often the landing asks; the server rebuilds the answer at most every 2 seconds. */
@@ -124,7 +126,7 @@ export const SUMMARY_MS = 5_000;
 export function applySummary(market: Market, summary: Summary) {
   const rows = summary.rows.map((row): SymbolMetrics => ({
     ch1m: null, ch15m: null, ch1h: null, high24h: null, low24h: null, surge: null, natr: null,
-    funding: null, nextFunding: null, oi: null, oiCh15m: null, liq5m: 0, ...row,
+    funding: null, nextFunding: null, oi: null, oiCh15m: null, liq5m: 0, live: null, ...row,
   }));
   market.apply({ type: 'snapshot', ts: summary.ts, rows, liquidations: summary.liquidations });
   market.apply({ type: 'walls', ...summary.walls });
@@ -134,6 +136,7 @@ export function applySummary(market: Market, summary: Summary) {
   market.apply({ type: 'tape', items: summary.tape });
   if (summary.sparklines && Object.keys(summary.sparklines).length) market.apply({ type: 'sparklines', series: summary.sparklines });
   market.setFeedAge(summary.feedAge);
+  market.setLiveness(summary.liveness ?? null);
 }
 
 /**

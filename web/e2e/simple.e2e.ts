@@ -174,3 +174,18 @@ test.describe('in the production build', () => {
     await expect(page.locator('#co-chart svg')).toBeVisible();
   });
 });
+
+test('the feed says how lively the market is', async ({ page }) => {
+  await fakeBackend(page);
+  await page.goto('/ru/feed/');
+  await expect(page.locator('#fd-live')).toHaveText('Рынок оживлён: ×1,4 к обычному часу');
+});
+
+test('a measured event tells how wide the hour after is, an unmeasured one does not', async ({ page }) => {
+  await fakeBackend(page, { signals: EVENTS() });
+  await page.goto('/ru/coin/WIF/');
+  await expect(page.locator('#co-hour')).toHaveText('За час после такого события цена в среднем проходит в 1,6 раза больше обычного, вверх или вниз.');
+  await page.goto('/ru/coin/ETH/');
+  await expect(page.locator('#co-event')).toContainText('$640');
+  await expect(page.locator('#co-hour')).toBeHidden();
+});

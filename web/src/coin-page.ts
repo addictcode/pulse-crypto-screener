@@ -6,10 +6,11 @@ import { eventRows, phraseHtml, refreshTimes, type EventRow } from './event-rows
 import { signalWords, since } from './event-text';
 import { tone } from './format';
 import { meaning } from './glossary';
+import { hourAfterText } from './hour-after';
 import { lang, t } from './i18n';
 import { Market } from './market';
 import { myCoins, toggleMine } from './my-coins';
-import { percentText, priceText, speakNumbers } from './plain-number';
+import { comma, percentText, priceText, speakNumbers } from './plain-number';
 import { mountStaleBanner } from './stale';
 import { hit } from './visit';
 
@@ -84,7 +85,9 @@ function showEvent(next: EventRow | null) {
     line.textContent = t('Nothing sharp has happened to it lately.');
   } else {
     line.innerHTML = `${phraseHtml(event.words)} <time data-time="${event.time}">${since(event.time)}</time>`;
-    $('co-hour').hidden = !/^(PUMP|DUMP|VOLUME)/.test(event.kind);
+    const hour = hourAfterText(event.kind, event.id !== null, comma);
+    $('co-hour').textContent = hour;
+    $('co-hour').hidden = !hour;
     void showExplanation(event);
   }
   if (!picked) frame = frameOf(event);

@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 
 import dev.pulse.market.Liquidation;
 import dev.pulse.market.LiquidationTally;
+import dev.pulse.market.Liveness;
 import dev.pulse.market.MarketStore;
 import dev.pulse.market.PositionSide;
 import dev.pulse.market.SymbolMetrics;
@@ -119,6 +120,9 @@ public class PageService {
             fact(text, ru ? "Самая низкая цена" : "Lowest price", Text.price(m.low24h()), "");
         }
         fact(text, ru ? "Оборот" : "Volume", Text.usd(m.vol24h(), ru), ru ? "сколько денег прошло через торги" : "how much money changed hands");
+        if (m.live() != null) {
+            fact(text, ru ? "Последний час к обычному" : "Last hour to usual", "×" + Text.num(m.live(), 1, ru), ru ? "×1 это обычный час монеты, ×2 вдвое размашистее" : "×1 is a usual hour of the coin, ×2 is twice as wide");
+        }
         if (m.oi() != null) {
             fact(text, ru ? "Открытый интерес" : "Open interest", Text.usd(m.oi(), ru), ru ? "сумма всех открытых позиций" : "the sum of all open positions");
         }
@@ -191,27 +195,32 @@ public class PageService {
         Comparator<SymbolMetrics> order = switch (list) {
             case GAINERS -> Comparator.comparingDouble(m -> -m.ch24h());
             case LOSERS -> Comparator.comparingDouble(SymbolMetrics::ch24h);
+            case WAKING -> Comparator.comparingDouble(m -> -m.live());
             case FUNDING -> Comparator.comparingDouble(m -> -Math.abs(m.funding()));
             default -> Comparator.comparingDouble(m -> -m.vol24h());
         };
         List<SymbolMetrics> rows = market.snapshot(now).stream()
                 .filter(m -> m.vol24h() >= MIN_VOLUME && m.ch24h() != null)
                 .filter(m -> list != TopList.FUNDING || m.funding() != null)
+                .filter(m -> list != TopList.WAKING || Liveness.waking(m))
                 .filter(m -> list != TopList.GAINERS || m.ch24h() > 0)
                 .filter(m -> list != TopList.LOSERS || m.ch24h() < 0)
                 .sorted(order).limit(ROWS).toList();
         boolean funding = list == TopList.FUNDING;
+        boolean waking = list == TopList.WAKING;
         body.append("<table class=\"si-table\"><thead><tr><th>").append(ru ? "Монета" : "Coin").append("</th><th>").append(ru ? "Цена" : "Price")
-                .append("</th><th>").append(funding ? ru ? "Фандинг" : "Funding" : ru ? "За сутки" : "24 hours").append("</th><th>")
-                .append(ru ? "Оборот" : "Volume").append("</th></tr></thead><tbody>\n");
+                .append("</th><th>").append(funding ? ru ? "Фандинг" : "Funding" : waking ? ru ? "За час" : "1 hour" : ru ? "За сутки" : "24 hours").append("</th><th>")
+                .append(waking ? ru ? "К обычному" : "To usual" : ru ? "Оборот" : "Volume").append("</th></tr></thead><tbody>\n");
         for (SymbolMetrics m : rows) {
             body.append("<tr><td>").append(Html.coin(m.symbol(), ru)).append("</td><td>").append(Text.price(m.price())).append("</td><td>")
-                    .append(funding ? Html.change(m.funding(), 4, ru) : Html.change(m.ch24h(), 2, ru)).append("</td><td>")
-                    .append(Text.usd(m.vol24h(), ru)).append("</td></tr>\n");
+                    .append(funding ? Html.change(m.funding(), 4, ru) : Html.change(waking ? m.ch1h() : m.ch24h(), 2, ru)).append("</td><td>")
+                    .append(waking ? "×" + Text.num(m.live(), 1, ru) : Text.usd(m.vol24h(), ru)).append("</td></tr>\n");
         }
         body.append("</tbody></table>\n");
         if (rows.isEmpty()) {
-            body.append("<p>").append(ru ? "Данные собираются, загляни через минуту." : "The data is still coming in, look again in a minute.").append("</p>\n");
+            boolean quiet = waking && market.liveness().isPresent();
+            body.append("<p>").append(quiet ? ru ? "Сейчас таких монет нет: ни у одной час не размашистее обычного вдвое." : "There are none right now: no coin has an hour twice as wide as usual."
+                    : ru ? "Данные собираются, загляни через минуту." : "The data is still coming in, look again in a minute.").append("</p>\n");
         }
     }
 

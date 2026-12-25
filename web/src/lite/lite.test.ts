@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { SymbolMetrics } from '../types';
 import { compareVenues } from './compare';
 import { SymbolState, candleFromTicker, klineToCandle, mergeHistory, tapeItems, upsertCandle } from './feed';
+import { HourMoves } from './hours';
 import { changePct, natr, openInterestChangePct, sparkline, surge, toBuckets, type Candle } from './metrics';
 import { coveragePct, detectWalls, WALL_PARAMS, WallTracker, type Levels } from './walls';
 
@@ -90,7 +91,7 @@ describe('candles in the browser', () => {
 describe('tape rules, as on the backend', () => {
   const row = (over: Partial<SymbolMetrics>): SymbolMetrics => ({
     symbol: 'WIFUSDT', price: 0.84, ch1m: 0, ch5m: 0, ch15m: 0, ch1h: 0, ch24h: 0, high24h: 1, low24h: 0.5, vol24h: 1e9,
-    surge: 1, natr: 1, funding: 0.01, nextFunding: 0, oi: 1e8, oiCh15m: 0, liq5m: 0, ...over,
+    surge: 1, natr: 1, funding: 0.01, nextFunding: 0, oi: 1e8, oiCh15m: 0, liq5m: 0, live: 1, ...over,
   });
 
   it('names what moved and which way', () => {
@@ -192,5 +193,29 @@ describe('outlier prices (SymbolState#plausible on the server)', () => {
     expect(s.plausible(1.4)).toBe(true);
     expect(s.plausible(0)).toBe(false);
     expect(s.plausible(Number.NaN)).toBe(false);
+  });
+});
+
+describe('what an hour of a pair usually is', () => {
+  const FIVE = 5 * 60_000;
+  const start = Math.floor(T0 / FIVE) * FIVE;
+  const price = (step: number) => (Math.floor(step / 12) % 2 ? 101 : 100);
+  const bars = (count: number): Candle[] =>
+    Array.from({ length: count }, (_, i) => ({ openTime: start + i * FIVE, open: 1, high: 1, low: 1, close: price(i), quoteVolume: 1 }));
+
+  it('comes from the day before, and from the stream after that', () => {
+    const hours = new HourMoves();
+    expect(hours.usual()).toBeNull();
+    hours.day(bars(313), start + 313 * FIVE);
+    expect(hours.usual()).toBeCloseTo(1, 1);
+    // half a day later the ring still holds a day
+    for (let m = 0; m < 720; m++) hours.minute(start + 313 * FIVE + m * 60_000, price(313 + Math.floor(m / 5)));
+    expect(hours.usual()).toBeCloseTo(1, 1);
+  });
+
+  it('is unknown with less than half a day, and leaves out the bar still forming', () => {
+    const hours = new HourMoves();
+    hours.day(bars(120), start + 120 * FIVE);
+    expect(hours.usual()).toBeNull();
   });
 });

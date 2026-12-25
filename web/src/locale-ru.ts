@@ -294,7 +294,9 @@ export const RU: Record<string, string> = {
   'All': 'Все',
   'Movers': 'Движение',
   'Surge': 'Всплеск',
-  'Arb': 'Арбитраж',
+  'Waking up': 'Оживают',
+  'To usual': 'К обычному',
+  'Last hour to usual': 'Последний час к обычному',
   'OI rising': 'ОИ растёт',
   'Near walls': 'У стен',
   'Feeds under the chart': 'Ленты под графиком',
@@ -435,6 +437,10 @@ export const RU: Record<string, string> = {
   '<em>wakes up</em>.': '<em>просыпается</em>.',
   'Pairs live': 'Пар в работе',
   'Liquidated 5m': 'Ликвидации 5м',
+  'Market, last hour': 'Рынок за час',
+  'calm': 'спокойно',
+  'usual': 'обычно',
+  'lively': 'оживлённо',
   'A planet of cubes, one for each of the most traded perpetuals, coloured by their 24 hour move':
     'Планета из кубов: по одному на каждый из самых торгуемых контрактов, цвет по движению за 24 часа',
   'up 24h': 'рост за 24ч',
@@ -591,10 +597,11 @@ export const RU: Record<string, string> = {
     'Ликвидация: биржа закрывает позицию, у которой кончилась маржа. Волны ликвидаций сопровождают резкие движения.',
   "Volume surge: trading in the last five minutes against this pair's hourly pace. 3× is three times as busy as usual.":
     'Всплеск объёма: торговля за последние пять минут против часового темпа этой пары. 3× значит втрое оживлённее обычного.',
-  'NATR: the average range of one candle in percent of the price. How widely this pair usually swings.':
-    'NATR: средний размах одной свечи в процентах от цены. Насколько широко обычно ходит эта пара.',
-  'A sharp move in minutes. The hour after one is usually livelier than an ordinary hour, either way.':
-    'Резкое движение за минуты. Час после такого обычно размашистее, в любую сторону.',
+  'Liveliness: how far the price went in the last hour against an average hour of the day before. ×2 is twice as far, up or down.':
+    'Живость: сколько цена прошла за последний час против среднего часа за сутки до него. ×2 значит вдвое больше, вверх или вниз.',
+  'A sharp move of the price in a few minutes.': 'Резкое движение цены за несколько минут.',
+  'In the hour after such an event the price travels {n} times further than usual on average, up or down.':
+    'За час после такого события цена в среднем проходит в {n} раза больше обычного, вверх или вниз.',
   "Far busier trading than this pair's usual pace: the market woke up here.": 'Торгуют намного активнее обычного для этой пары: здесь рынок проснулся.',
   'Open positions grew or shrank fast: money is coming into this pair or leaving it.': 'Открытые позиции быстро выросли или сократились: деньги заходят в пару или уходят из неё.',
   'One side pays the other unusually much to keep its positions open.': 'Одна сторона платит другой необычно много, чтобы держать позиции открытыми.',

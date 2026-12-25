@@ -23,6 +23,8 @@ public enum Topic {
     ALERT(false),
     GAINERS(false),
     LOSERS(false),
+    /** "What is waking up?": pairs whose last hour is far wider than their usual one. */
+    WAKING(false),
     /** Nothing Pulse knows about, or a coin it does not have. */
     UNKNOWN(false);
 

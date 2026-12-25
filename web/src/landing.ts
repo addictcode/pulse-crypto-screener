@@ -12,7 +12,7 @@ import { localize, mountLangSwitch, t } from './i18n';
 import { STANDALONE, startSummary } from './api';
 import { Market } from './market';
 import type { VoxelPlanet } from './planet';
-import { localNumbers, money, percentText, priceText } from './plain-number';
+import { comma, localNumbers, money, percentText, priceText } from './plain-number';
 import { tapeLabel } from './tape';
 import { loadTelegramTargets, mountTelegram, telegramAnchor } from './telegram';
 import { mountStaleBanner } from './stale';
@@ -217,6 +217,11 @@ function renderStats() {
   // nothing heard yet is not "nobody was liquidated"
   $('s-liq').textContent = market.receivedAt ? money(liquidated) : '–';
 }
+function renderLiveness() {
+  const l = market.liveness;
+  $('s-live').textContent = l ? `${{ CALM: t('calm'), USUAL: t('usual'), LIVELY: t('lively') }[l.mood]} ×${comma(l.times.toFixed(1))}` : '–';
+}
+market.livenessChanged.on(renderLiveness);
 setInterval(renderStats, 1_000);
 market.snapshot.on(renderStats);
 

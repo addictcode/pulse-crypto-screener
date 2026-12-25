@@ -114,8 +114,8 @@ class AlertWatcherIT {
 
     @Test
     void twoChecksAtOnceAnnounceAnAlertOnce() throws Exception {
+        // the real market stays at 2.0, or the application's own watcher may take the alert first
         alerts.create(userId, "ALRTUSDT", 2.5, 2.0, 50);
-        price(2.6);
         List<Object> announced = new CopyOnWriteArrayList<>();
         // the second check starts while the first one is between reading the list and marking the alert
         CountDownLatch bothReading = new CountDownLatch(2);

@@ -6,7 +6,8 @@
 
 import type { Market } from '../market';
 import type { Liquidation, SymbolMetrics, TapeItem, TapeKind, Wall } from '../types';
-import { changePct, natr, openInterestChangePct, round, sparkline, surge, type Candle, type OpenInterestPoint } from './metrics';
+import { HourMoves } from './hours';
+import { changePct, liveness, moodOf, natr, openInterestChangePct, round, sparkline, surge, type Candle, type OpenInterestPoint } from './metrics';
 import { coveragePct, detectWalls, WALL_PARAMS, WallTracker, type Levels, type TrackedWall } from './walls';
 
 export const BINANCE_REST = 'https://fapi.binance.com';
@@ -18,6 +19,12 @@ const HISTORY = 99;
 /** Pairs with their own 1-minute candle stream; the rest build candles from the ticker. */
 const KLINE_STREAMS = 100;
 const OPEN_INTEREST_PAIRS = 100;
+/** Pairs whose usual hour is loaded: the traded ones, a request of weight 2 each. */
+const DAY_PAIRS = 200;
+const DAY_KLINES = 314;
+/** dev.pulse.market.Liveness */
+const LIVE_MIN_VOLUME = 5_000_000;
+const LIVE_MIN_PAIRS = 20;
 const BOOKS = 30;
 const BOOK_EVERY_MS = 1_200;
 const TICK_MS = 500;
@@ -45,6 +52,7 @@ export class SymbolState {
   nextFunding: number | null = null;
   openInterest: OpenInterestPoint[] = [];
   liquidations: Liquidation[] = [];
+  readonly hours = new HourMoves();
   /** Has its own candle stream, so the ticker must not invent candles for it. */
   streamed = false;
   /** 24h quote volume at the previous ticker, to turn the ticker into per-minute volume. */
@@ -146,6 +154,7 @@ export function toMetrics(s: SymbolState, now: number): SymbolMetrics {
     oi: round(lastOi && s.mark > 0 ? lastOi.contracts * s.mark : null, 0),
     oiCh15m: round(openInterestChangePct(s.openInterest, now, 15), 2),
     liq5m: Math.round(liquidated),
+    live: round(liveness(changePct(s.candles, s.price, 60), s.hours.usual()), 1),
   };
 }
 
@@ -165,9 +174,18 @@ export function tapeItems(m: SymbolMetrics, longsLiquidated: number, shortsLiqui
   return items;
 }
 
+class HttpError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(`HTTP ${status}`);
+    this.status = status;
+  }
+}
+
 async function getJson<T>(url: string, timeoutMs = 12_000): Promise<T> {
   const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  if (!response.ok) throw new HttpError(response.status);
   return (await response.json()) as T;
 }
 
@@ -238,7 +256,11 @@ export class BrowserFeed {
     this.sleepWhenHidden();
 
     // background work, most traded pairs first; none of it blocks the first paint
-    void this.loadHistory(byVolume).then(() => this.emitSparklines());
+    void this.loadHistory(byVolume).then(() => {
+      this.emitSparklines();
+      return this.loadDays(byVolume.filter((s) => s.volume24h >= LIVE_MIN_VOLUME).slice(0, DAY_PAIRS));
+    });
+    setInterval(() => this.emitLiveness(), 5_000);
     void this.loadOpenInterest(byVolume.slice(0, OPEN_INTEREST_PAIRS));
     setTimeout(() => this.emitSparklines(), 12_000);
   }
@@ -298,6 +320,7 @@ export class BrowserFeed {
       const k = event.k;
       if (!s.plausible(Number(k.c))) return;
       upsertCandle(s.candles, { openTime: Number(k.t), open: Number(k.o), high: Number(k.h), low: Number(k.l), close: Number(k.c), quoteVolume: Number(k.q) });
+      s.hours.minute(Number(k.t), Number(k.c));
       s.price = Number(k.c);
       this.dirty.add(s.symbol);
     } else if (event.e === 'forceOrder' && event.o) {
@@ -330,6 +353,7 @@ export class BrowserFeed {
     s.volume24h = quote;
     if (!s.streamed) {
       candleFromTicker(s.candles, Number(t.E), price, s.lastQuote > 0 ? Math.max(0, quote - s.lastQuote) : 0);
+      s.hours.minute(Math.floor(Number(t.E) / 60_000) * 60_000, price);
       s.price = price;
     } else if (!s.candles.length) {
       s.price = price;
@@ -367,6 +391,47 @@ export class BrowserFeed {
       );
       await sleep(600);
     }
+  }
+
+  /** What an hour of each traded pair usually is; pairs without it show a dash. */
+  private async loadDays(states: SymbolState[]) {
+    let refused = false;
+    for (let from = 0; from < states.length && !this.stopped && !refused; from += 5) {
+      await Promise.all(
+        states.slice(from, from + 5).map(async (s) => {
+          try {
+            const klines = await getJson<Kline[]>(`${BINANCE_REST}/fapi/v1/klines?symbol=${s.symbol}&interval=5m&limit=${DAY_KLINES}`);
+            s.hours.day(klines.map(klineToCandle), Date.now());
+            this.dirty.add(s.symbol);
+          } catch (e) {
+            // the pair stays without its usual hour; 429 or 418 is Binance asking for silence: another tab spends the same limit
+            if (e instanceof HttpError && (e.status === 429 || e.status === 418)) refused = true;
+          }
+        }),
+      );
+      await sleep(600);
+    }
+  }
+
+  /** MarketStore#liveness on the server. */
+  private emitLiveness() {
+    let moved = 0;
+    let usual = 0;
+    let traded = 0;
+    let known = 0;
+    for (const s of this.states.values()) {
+      if (s.volume24h < LIVE_MIN_VOLUME) continue;
+      traded++;
+      const hour = changePct(s.candles, s.price, 60);
+      const ordinary = s.hours.usual();
+      if (hour === null || ordinary === null) continue;
+      moved += Math.abs(hour);
+      usual += ordinary;
+      known++;
+    }
+    if (known < LIVE_MIN_PAIRS || known * 2 < traded) return this.market.setLiveness(null);
+    const times = moved / usual;
+    this.market.setLiveness({ times: round(times, 1)!, mood: moodOf(times, this.market.liveness?.mood ?? null), pairs: known });
   }
 
   private async loadOpenInterest(states: SymbolState[]) {

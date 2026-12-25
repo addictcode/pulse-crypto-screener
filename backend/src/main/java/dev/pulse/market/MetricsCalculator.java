@@ -12,6 +12,10 @@ public final class MetricsCalculator {
 
     static final long MINUTE_MS = 60_000L;
     static final int BUCKET_MINUTES = 5;
+    /** Five-minute steps in an hour, in the day that says what is usual, and the fewest hour moves to judge by. */
+    static final int HOUR_STEPS = 12;
+    static final int USUAL_WINDOW = 24 * HOUR_STEPS;
+    static final int USUAL_MIN = USUAL_WINDOW / 2;
 
     private MetricsCalculator() {
     }
@@ -99,6 +103,32 @@ public final class MetricsCalculator {
             return null;
         }
         return (latest / reference.contracts() - 1) * 100;
+    }
+
+    /**
+     * How far the price usually travels in an hour, in percent whichever way: the average over the
+     * hours of the day before, all of which ended before the last hour began (the "usual" of
+     * research/oi_funding.py). Null when fewer than half of those hours are known.
+     *
+     * @param closes closes five minutes apart, oldest first, the last one now; NaN where unknown
+     */
+    static Double usualHourMove(double[] closes) {
+        int last = closes.length - 1 - HOUR_STEPS;
+        double sum = 0;
+        int known = 0;
+        for (int i = Math.max(HOUR_STEPS, last - USUAL_WINDOW + 1); i <= last; i++) {
+            double move = Math.abs(closes[i] / closes[i - HOUR_STEPS] - 1) * 100;
+            if (!Double.isNaN(move)) {
+                sum += move;
+                known++;
+            }
+        }
+        return known >= USUAL_MIN && sum > 0 ? sum / known : null;
+    }
+
+    /** The last hour's move against the usual one, whichever way it went: 1 is an ordinary hour. */
+    static Double liveness(Double ch1h, Double usual) {
+        return ch1h == null || usual == null ? null : Math.abs(ch1h) / usual;
     }
 
     /**

@@ -34,6 +34,8 @@ import tools.jackson.databind.JsonNode;
 final class BinanceRestClient {
 
     private static final int INTERACTIVE_REQUESTS_PER_SECOND = 5;
+    /** 26 hours: the day, the hour before it, the last hour and the bar still forming. Weight 2, like any up to 499. */
+    private static final int DAY_KLINES = 314;
     private static final String USED_WEIGHT_HEADER = "X-MBX-USED-WEIGHT-1M";
     private static final Duration DEFAULT_BACKOFF = Duration.ofSeconds(60);
     /** A visitor waits this long at most for a pause to end; a ban lasts minutes to days. */
@@ -106,6 +108,11 @@ final class BinanceRestClient {
     /** One-minute history for the metrics engine. */
     List<Candle> historyKlines(String symbol, int limit) {
         return klines(background, symbol, "1m", limit);
+    }
+
+    /** Five-minute history, a little over a day, for what an hour of the pair usually is. */
+    List<Candle> dayKlines(String symbol) {
+        return klines(background, symbol, "5m", DAY_KLINES);
     }
 
     /** Chart history requested by a user who is waiting for it. */

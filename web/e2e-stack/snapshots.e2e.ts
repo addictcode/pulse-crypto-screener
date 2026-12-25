@@ -24,7 +24,7 @@ const SHOTS: Shot[] = [
     name: 'landing',
     path: () => '/',
     langs: PUBLIC,
-    hide: ['#s-pairs', '#s-liq', '#ticker-track', '.mini tbody', '#feed-preview'],
+    hide: ['#s-pairs', '#s-liq', '#s-live', '#ticker-track', '.mini tbody', '#feed-preview'],
   },
   {
     name: 'record',

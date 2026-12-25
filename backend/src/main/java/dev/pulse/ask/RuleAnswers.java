@@ -11,7 +11,9 @@ import dev.pulse.ask.Answer.Row;
 import dev.pulse.depth.BookSide;
 import dev.pulse.depth.Wall;
 import dev.pulse.market.LiquidationTally;
+import dev.pulse.market.Liveness;
 import dev.pulse.market.SymbolMetrics;
+import dev.pulse.signal.HourAfter;
 import dev.pulse.signal.Signal;
 import dev.pulse.signal.SignalType;
 import dev.pulse.signal.Text;
@@ -51,6 +53,7 @@ final class RuleAnswers {
             case LEVELS -> answer(q, f, levelsTitle(f), List.of(w("Pulse draws no support or resistance: such lines are a guess. These are orders really standing in the Binance book. They can be filled or taken away at any moment.",
                     "Линий поддержки и сопротивления Pulse не рисует: это догадка. Здесь заявки, которые правда стоят в стакане Binance. Их могут исполнить или убрать в любой момент.")), levels(f));
             case ALERT -> alert(q, f);
+            case WAKING -> answer(q, f, livenessTitle(f), List.of(howLively()), overview(f));
             default -> answer(q, f, headline(f), told(f), overview(f));
         };
         Odds odds = switch (q.topic()) {
@@ -133,13 +136,9 @@ final class RuleAnswers {
         };
     }
 
-    /** How much wider the next hour is: the later half of research/oi-funding-2026-11.md. */
+    /** How much wider the next hour is on average, see {@link HourAfter}. */
     private String livelier(SignalType kind) {
-        String times = switch (kind) {
-            case DUMP -> "1.6";
-            case VOLUME -> "1.3";
-            default -> "1.8";
-        };
+        String times = Text.num(HourAfter.times(kind), 1);
         return w("The direction is not known, but the hour after such an event is livelier: on average the price travels " + times + " times further than in an ordinary hour of the same coin.",
                 "Направление неизвестно, но час после такого события живее: в среднем цена проходит в " + times.replace('.', ',') + " раза больше, чем за обычный час той же монеты.");
     }
@@ -326,10 +325,10 @@ final class RuleAnswers {
 
     // ---------- the market ----------
 
-    Answer market(Question q, List<SymbolMetrics> all, LiquidationTally.Totals liquidated) {
+    Answer market(Question q, List<SymbolMetrics> all, LiquidationTally.Totals liquidated, Liveness liveness) {
         List<SymbolMetrics> traded = all.stream().filter(m -> m.vol24h() >= MIN_VOLUME).toList();
         boolean compares = switch (q.topic()) {
-            case OVERVIEW, WHY, GAINERS, LOSERS, OPEN_INTEREST, VOLUME -> true;
+            case OVERVIEW, WHY, GAINERS, LOSERS, WAKING, OPEN_INTEREST, VOLUME -> true;
             default -> false;
         };
         // right after a start only some coins have an hour of trades: "the most" among those is not the most
@@ -344,6 +343,7 @@ final class RuleAnswers {
                     .filter(m -> m.funding() != null).sorted(Comparator.comparingDouble((SymbolMetrics m) -> Math.abs(m.funding())).reversed()).limit(ROWS).toList(), SymbolMetrics::funding, null, 4);
             case OPEN_INTEREST -> rows(q, w("Where positions grow fastest", "Где позиции растут быстрее всего"), traded, SymbolMetrics::oiCh15m, true, 1);
             case VOLUME -> pace(q, traded);
+            case WAKING -> waking(q, traded, liveness);
             case LIQUIDATIONS -> marketLiquidations(q, liquidated);
             case FORECAST -> general(q, w("Nobody knows, and Pulse does not guess", "Этого не знает никто, и Pulse не гадает"), forecast(w("a coin", "монетой")), Odds.after(SignalType.PUMP));
             case AFTER -> {
@@ -354,7 +354,7 @@ final class RuleAnswers {
                     ? w("Name it and the price: “tell me when BTC falls 5%”.", "Назови её и цену: «сообщи, если BTC упадёт на 5%».")
                     : w("Name it: “large orders in ETH”.", "Назови её: «крупные заявки по ETH».")), null);
             case UNKNOWN -> unknown(q);
-            default -> overview(q, traded, liquidated);
+            default -> overview(q, traded, liquidated, liveness);
         };
     }
 
@@ -367,7 +367,7 @@ final class RuleAnswers {
                         List.of(w("Name a coin by its ticker, such as BTC, or ask what is rising right now.", "Назови монету по тикеру, например BTC, или спроси, что сейчас растёт.")), null);
     }
 
-    private Answer overview(Question q, List<SymbolMetrics> traded, LiquidationTally.Totals liquidated) {
+    private Answer overview(Question q, List<SymbolMetrics> traded, LiquidationTally.Totals liquidated, Liveness liveness) {
         List<SymbolMetrics> known = traded.stream().filter(m -> m.ch1h() != null).toList();
         long up = known.stream().filter(m -> m.ch1h() > 0).count();
         int share = (int) Math.round(up * 100.0 / known.size());
@@ -375,6 +375,9 @@ final class RuleAnswers {
                 : share <= 35 ? w("Most of the market is falling", "Большая часть рынка падает") : w("The market is split", "Рынок разделился");
         List<Figure> figures = new ArrayList<>();
         figures.add(plain(w("Coins up in an hour", "Растут за час"), share + "%", w(up + " of " + known.size(), up + " из " + known.size())));
+        if (liveness != null) {
+            figures.add(plain(w("Liveliness", "Живость рынка"), "×" + num(liveness.times(), 1), mood(liveness)));
+        }
         for (String symbol : List.of("BTCUSDT", "ETHUSDT")) {
             known.stream().filter(m -> m.symbol().equals(symbol)).findFirst().ifPresent(m -> change(figures, Text.base(symbol) + w(" in an hour", " за час"), m.ch1h()));
         }
@@ -415,6 +418,43 @@ final class RuleAnswers {
                 .map(m -> new Row(m.symbol(), Text.price(m.price()), "×" + num(m.surge(), 1), "")).toList());
     }
 
+    /** Pairs whose last hour is at least twice their usual one, the liveliest first. */
+    private Answer waking(Question q, List<SymbolMetrics> traded, Liveness market) {
+        List<SymbolMetrics> known = traded.stream().filter(m -> m.live() != null).toList();
+        if (known.isEmpty()) {
+            return general(q, w("There is nothing to compare with yet", "Сравнить пока не с чем"), List.of(w("Pulse needs half a day of trades to know what is usual for a coin.",
+                    "Чтобы знать, что для монеты обычно, Pulse нужно полдня торгов.")), null);
+        }
+        List<Row> rows = known.stream().filter(Liveness::waking).sorted(Comparator.comparingDouble(SymbolMetrics::live).reversed()).limit(ROWS)
+                .map(m -> new Row(m.symbol(), Text.price(m.price()), "×" + num(m.live(), 1), "")).toList();
+        String title = rows.isEmpty() ? w("Nothing stands out right now", "Сейчас ничего не выделяется") : w("What is waking up right now", "Что сейчас оживает");
+        List<Figure> figures = market == null ? List.of() : List.of(plain(w("The whole market", "Весь рынок"), "×" + num(market.times(), 1), mood(market)));
+        return new Answer(null, q.topic(), title, List.of(howLively()), false, false, null, figures, null, null, List.of(), rows, null, marketNext(q.topic()));
+    }
+
+    private String howLively() {
+        return w("The number compares the last hour with an ordinary hour of the same coin over the day before: ×2 means the price travelled twice as far. It does not say which way it goes next.",
+                "Число сравнивает последний час с обычным часом той же монеты за сутки до него: ×2 значит, что цена прошла вдвое больше. Куда она двинется дальше, оно не говорит.");
+    }
+
+    private String livenessTitle(CoinFacts f) {
+        Double live = f.m().live();
+        if (live == null) {
+            return w("Pulse does not know yet what is usual for " + f.coin(), f.coin() + ": Pulse пока не знает, что для неё обычно");
+        }
+        String times = "×" + num(live, 1);
+        return live >= Liveness.WAKING_FROM ? w(f.coin() + " is waking up: " + times + " its usual hour", f.coin() + " оживает: " + times + " к обычному часу")
+                : w(f.coin() + ": " + times + " its usual hour", f.coin() + ": " + times + " к обычному часу");
+    }
+
+    private String mood(Liveness l) {
+        return switch (l.mood()) {
+            case CALM -> w("calmer than a usual hour", "спокойнее обычного часа");
+            case USUAL -> w("about a usual hour", "примерно обычный час");
+            case LIVELY -> w("livelier than a usual hour", "живее обычного часа");
+        };
+    }
+
     private Answer list(Question q, String title, List<Row> rows) {
         String text = rows.isEmpty() ? w("There is nothing to list yet: Pulse needs an hour of trades.", "Показать пока нечего: нужен час торгов.")
                 : w("Among coins that trade at least $5M a day.", "Среди монет с оборотом от $5 млн в сутки.");
@@ -445,6 +485,7 @@ final class RuleAnswers {
     private List<String> marketNext(Topic topic) {
         List<String> all = new ArrayList<>();
         offer(all, topic, Topic.OVERVIEW, w("What is happening on the market?", "Что происходит на рынке?"));
+        offer(all, topic, Topic.WAKING, w("What is waking up right now?", "Что сейчас оживает?"));
         offer(all, topic, Topic.GAINERS, w("What is rising right now?", "Что сейчас растёт?"));
         offer(all, topic, Topic.LOSERS, w("What is falling right now?", "Что сейчас падает?"));
         offer(all, topic, Topic.VOLUME, w("Where is the volume?", "Где сейчас объём?"));

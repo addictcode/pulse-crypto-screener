@@ -34,6 +34,6 @@ class TapeRulesTest {
 
     private static SymbolMetrics row(double ch1m, double ch5m, double surge, double oiCh15m) {
         return new SymbolMetrics("WIFUSDT", 0.84, ch1m, ch5m, 1.0, 1.0, 2.0, 0.9, 0.8, 1e9, surge, 1.0, 0.01,
-                null, 4e8, oiCh15m, 0);
+                null, 4e8, oiCh15m, 0, null);
     }
 }

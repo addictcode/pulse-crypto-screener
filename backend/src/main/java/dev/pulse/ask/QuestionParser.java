@@ -45,7 +45,7 @@ final class QuestionParser {
             "magic", "portal", "rare", "form", "forth", "wall", "bid", "ask", "long", "short", "volume", "power", "light", "wet", "day", "today", "hour", "market",
             "usd", "usdt", "price", "up", "down", "bet", "bets", "order", "orders", "big", "large", "coin", "coins", "crypto", "with", "and", "after", "pump", "dump",
             "funding", "oi", "ai", "binance", "pulse", "tell", "if", "to", "of", "resolv", "life", "space", "book", "epic", "edge", "era", "basic", "ready", "mine", "common", "sharp",
-            "fall", "falls", "falling", "rise", "rises", "rising", "drop", "drops", "below", "above", "under", "over", "say", "write", "happens", "happening", "happened", "going", "buy", "sell");
+            "fall", "falls", "falling", "rise", "rises", "rising", "drop", "drops", "below", "above", "under", "over", "say", "write", "happens", "happening", "happened", "going", "buy", "sell", "wake", "wakes", "waking", "awake", "active", "lively");
 
     private static final List<Map.Entry<Topic, Pattern>> TOPICS = List.of(
             topic(Topic.ALERT, "\\bнапиши|\\bсообщи|\\bпредупред|\\bуведоми|\\bдай знать|\\bалерт|\\bскажи,? (когда|если)|\\balert|\\bnotify|\\bping me|\\blet me know|\\b(tell|text|write|message|warn)( to)? me (when|if)"),
@@ -59,6 +59,7 @@ final class QuestionParser {
             topic(Topic.OPEN_INTEREST, "\\bоткрыт\\p{L}+ (интерес|позиц)|\\bпозици|\\bopen (interest|positions)|\\boi\\b|\\bои\\b"),
             topic(Topic.VOLUME, "\\bоб[ъь][её]м|\\bоборот|\\bvolume|\\bturnover"),
             topic(Topic.WHY, "\\bпочему|\\bзачем|\\bиз-за чего|\\bот чего|\\bс чего|\\bпричин|\\bwhy\\b|\\bwhat (caused|made)|\\breason"),
+            topic(Topic.WAKING, "\\bожив|\\bожил|\\bпросн|\\bпросып|\\bживее|\\bразмашист|\\bактивн|\\bwak(e|es|ing)\\b|\\bwoke|\\bawake|\\blivel(y|ier|iest)|\\bmost active|\\bactive (coins?|pairs?)"),
             topic(Topic.GAINERS, "\\b(что|кто|какие|какая)( \\p{L}+){0,2} (раст[её]т|растут|выросл[аио]|пампит\\p{L}*|взлетел\\p{L}*)|\\bтоп рост|\\bлидер\\p{L}* рост|\\bрастущ|\\bgainers?|\\b(is|are|what's|coins?) (pumping|rising|up|mooning|gaining)\\b|\\bwent up"),
             topic(Topic.LOSERS, "\\b(что|кто|какие|какая)( \\p{L}+){0,2} (падает|падают|упал[аио]?|сливают\\p{L}*|рухнул\\p{L}*)|\\bтоп паден|\\bлидер\\p{L}* паден|\\bпадающ|\\blosers?|\\b(is|are|what's|coins?) (dumping|falling|down|crashing|losing)\\b|\\bwent down"),
             topic(Topic.OVERVIEW, "\\bчто (там )?(с|со|у|по|сейчас|происходит|случилось|творится|нового|на)\\b|\\bкак (там|дела)|\\bрын(ок|ке|ка|ком)\\b|\\bкрипт|\\bобстановк|\\bпокажи|\\bрасскажи|\\bwhat's (up|happening|going on|new)|\\bwhat is (up|happening|going on|new)|\\bhow('s| is)|\\bmarket|\\bcrypto|\\bshow me|\\btell me about"));
@@ -84,7 +85,7 @@ final class QuestionParser {
         if (coin != null && coin.symbol() == null) {
             return new Question(text, Topic.UNKNOWN, null, coin.word(), null);
         }
-        boolean marketWide = topic == Topic.GAINERS || topic == Topic.LOSERS
+        boolean marketWide = topic == Topic.GAINERS || topic == Topic.LOSERS || topic == Topic.WAKING
                 || Pattern.compile("\\bрын(ок|ке|ка|ком)\\b|\\bкрипт|\\bвсе(х|м)?\\b|\\bmarket|\\bcrypto|\\beveryone|\\bwhich coins|\\bкаки\\p{L}+ монет", FLAGS).matcher(text).find();
         String symbol = coin != null ? coin.symbol() : marketWide || about == null || !listed.test(about) ? null : about;
         if (symbol != null) {

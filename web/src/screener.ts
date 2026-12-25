@@ -51,6 +51,9 @@ export const RULES = {
   move5m: 1,
   move1h: 3,
   surge: 3,
+  /** dev.pulse.market.Liveness.WAKING_FROM and MIN_VOLUME: an hour twice as wide as this pair's usual one. */
+  waking: 2,
+  wakingVolume: 5_000_000,
   funding: 0.03,
   oiRise: 3,
   bigLiquidations: 250_000,
@@ -63,9 +66,9 @@ export const RULES = {
 const PRESETS: Preset[] = [
   { id: 'all', label: t('All'), test: () => true },
   { id: 'movers', label: t('Movers'), test: (r) => abs(r.ch5m) >= RULES.move5m || abs(r.ch1h) >= RULES.move1h },
+  { id: 'waking', label: t('Waking up'), test: (r) => (r.live ?? 0) >= RULES.waking && r.vol24h >= RULES.wakingVolume },
   { id: 'surge', label: t('Surge'), test: (r) => (r.surge ?? 0) >= RULES.surge },
   { id: 'funding', label: t('Funding'), test: (r) => abs(r.funding) >= RULES.funding },
-  { id: 'fgap', label: t('Arb'), test: (_r, ctx) => abs(ctx.gap?.spread8h ?? null) >= RULES.fundingGap },
   { id: 'oi', label: t('OI rising'), test: (r) => (r.oiCh15m ?? 0) >= RULES.oiRise },
   { id: 'walls', label: t('Near walls'), test: (_r, ctx) => ctx.wall !== null && Math.abs(ctx.wall.distance) <= RULES.nearWall },
 ];
@@ -97,6 +100,10 @@ const COLUMNS: Column[] = [
   { key: 'ch5m', label: t('5m'), core: true, cell: (r) => pctCell(r.ch5m) },
   { key: 'ch15m', label: t('15m'), cls: 'c-lg', cell: (r) => pctCell(r.ch15m, ' c-lg') },
   { key: 'ch1h', label: t('1h'), cls: 'c-sm', cell: (r) => pctCell(r.ch1h, ' c-sm') },
+  {
+    key: 'live', term: 'live', label: t('To usual'), cls: 'c-sm',
+    cell: (r) => `<td class="c-sm ${(r.live ?? 0) >= RULES.waking ? 'hot strong' : 'dim'}">${r.live === null || r.live === undefined ? '–' : `${r.live.toFixed(1)}×`}</td>`,
+  },
   { key: 'ch24h', label: t('24h'), core: true, cell: (r) => pctCell(r.ch24h) },
   { key: 'vol24h', label: t('Volume'), core: true, cell: (r) => `<td class="dim">${usd(r.vol24h)}</td>` },
   {
@@ -104,7 +111,6 @@ const COLUMNS: Column[] = [
     cell: (r) =>
       `<td class="c-sm ${(r.surge ?? 0) >= RULES.surge ? 'hot strong' : 'dim'}">${meter(r.surge)}${r.surge === null ? '–' : `${r.surge.toFixed(1)}×`}</td>`,
   },
-  { key: 'natr', term: 'natr', label: 'NATR', cls: 'c-lg', cell: (r) => `<td class="dim c-lg">${r.natr === null ? '–' : `${r.natr.toFixed(2)}%`}</td>` },
   {
     key: 'funding', term: 'funding', label: t('Funding'), cls: 'c-sm',
     cell: (r) => `<td class="c-sm ${abs(r.funding) >= RULES.funding ? 'hot' : 'dim'}">${pct(r.funding, 4)}</td>`,

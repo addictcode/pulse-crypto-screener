@@ -511,3 +511,11 @@ test('the views beside a chart have no buttons for the panes they do not have', 
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), view).toBe(0);
   }
 });
+
+test('"Waking up" leaves the pairs whose hour is at least twice their usual one', async ({ page }) => {
+  await fakeBackend(page);
+  await page.goto('/app/');
+  await page.locator('#presets [data-preset="waking"]').click();
+  await expect(page.locator('#rows tr[data-sym]')).toHaveCount(1);
+  await expect(page.locator('#rows tr[data-sym="WIFUSDT"]')).toContainText('3.2×');
+});

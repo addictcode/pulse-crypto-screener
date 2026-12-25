@@ -1,5 +1,6 @@
 import { base, usd } from './format';
 import { meaning } from './glossary';
+import { hourAfterText } from './hour-after';
 import { t } from './i18n';
 import type { Market } from './market';
 import { signalTitle } from './signal-text';
@@ -59,11 +60,11 @@ interface Card {
 export function feedCards(market: Pick<Market, 'signals' | 'tape' | 'liquidations'>, limit = SHOWN): Card[] {
   const cards: Card[] = [];
   for (const s of market.signals) {
-    cards.push({ key: `s${s.id}`, time: s.time, symbol: s.symbol, label: t('Alert'), tone: ALERT_TONE[s.type], text: signalTitle(s), what: meaning(s.type) });
+    cards.push({ key: `s${s.id}`, time: s.time, symbol: s.symbol, label: t('Alert'), tone: ALERT_TONE[s.type], text: signalTitle(s), what: `${meaning(s.type)} ${hourAfterText(s.type, true)}`.trim() });
   }
   for (const item of market.tape) {
     const { label, value, tone } = tapeLabel(item);
-    cards.push({ key: `t${item.time}:${item.symbol}:${item.kind}`, time: item.time, symbol: item.symbol, label, tone, text: `${base(item.symbol)} ${value}`, what: meaning(item.kind) });
+    cards.push({ key: `t${item.time}:${item.symbol}:${item.kind}`, time: item.time, symbol: item.symbol, label, tone, text: `${base(item.symbol)} ${value}`, what: `${meaning(item.kind)} ${hourAfterText(item.kind, false)}`.trim() });
   }
   for (const l of market.liquidations) {
     const value = l.price * l.quantity;
